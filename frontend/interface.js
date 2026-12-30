@@ -54,7 +54,7 @@ function defineSettings(base, define) {
         defaultValue: DEFAULT_COLOR,
     });
     const mode = choice('mode', 'Map type', MODES);
-    const canSwitchMode = toggle('canSwitchMode', 'Show map type buttons');
+    const locksMode = toggle('locksMode', 'Lock map type', false);
     const mapStyle = choice('mapStyle', 'Map style', MAP_STYLES);
 
     const detail = choice('detail', 'Location detail', DETAIL_LEVELS);
@@ -79,7 +79,7 @@ function defineSettings(base, define) {
         colorField,
         color: parseHexColor(color) ?? DEFAULT_COLOR,
         mode,
-        canSwitchMode,
+        locksMode,
         mapStyle,
         detailKm:
             DETAIL_LEVELS.find(({id}) => id === detail).km ??
@@ -90,9 +90,10 @@ function defineSettings(base, define) {
     };
 }
 
-function InterfaceMap({settings, mapStyle}) {
+function InterfaceMap({settings, mapStyle, isEditing}) {
     const {table, latField, lngField, nameField, labelField, colorField} = settings;
-    const opensRecords = settings.opensRecords && table.hasPermissionToExpandRecords();
+    const canOpenRecords = table.hasPermissionToExpandRecords();
+    const opensRecords = settings.opensRecords && canOpenRecords;
     const fields = uniqueFields([
         latField,
         lngField,
@@ -111,6 +112,11 @@ function InterfaceMap({settings, mapStyle}) {
                 settings={{...settings, opensRecords}}
                 fitKey={[table.id, latField.id, lngField.id].join()}
                 colorUtils={colorUtils}
+                notice={
+                    isEditing && settings.opensRecords && !canOpenRecords
+                        ? 'To open records, turn on record details for this table in the properties panel.'
+                        : null
+                }
                 onOpenRecords={(opened) => {
                     if (opened.length === 1) {
                         setListedIds(null);
@@ -146,16 +152,21 @@ function App() {
     useEffect(() => setPickedMode(null), [value.mode]);
 
     if (errorState) console.error(errorState.error);
-    const settings = {...value, mode: (value.canSwitchMode && pickedMode) || value.mode};
+    const settings = {...value, mode: (!value.locksMode && pickedMode) || value.mode};
 
     return (
         <MapFrame
             settings={settings}
             colorScheme={colorScheme}
             emptyText={emptyTextFor(settings, isPageElementInEditMode)}
-            modePicker={value.canSwitchMode ? {onChange: setPickedMode} : null}
+            modePicker={value.locksMode ? null : {onChange: setPickedMode}}
             renderMap={(mapStyle) => (
-                <InterfaceMap key={settings.table.id} settings={settings} mapStyle={mapStyle} />
+                <InterfaceMap
+                    key={settings.table.id}
+                    settings={settings}
+                    mapStyle={mapStyle}
+                    isEditing={isPageElementInEditMode}
+                />
             )}
         />
     );

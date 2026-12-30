@@ -51,11 +51,15 @@ function App() {
             settings={settings}
             colorScheme={colorScheme}
             emptyText={isReady ? null : 'Pick the latitude and longitude fields to see your map.'}
-            modePicker={{
-                disabled: !canEdit,
-                reservedWidth: SETTINGS_BUTTON_SPACE,
-                onChange: (id) => save('mode', id),
-            }}
+            modePicker={
+                settings.locksMode
+                    ? null
+                    : {
+                          disabled: !canEdit,
+                          reservedWidth: SETTINGS_BUTTON_SPACE,
+                          onChange: (id) => save('mode', id),
+                      }
+            }
             panel={
                 <SettingsPanel
                     base={base}

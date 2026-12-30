@@ -15,6 +15,10 @@ A table with a latitude field and a longitude field
 
 Click a dot or a country to open its records (you can turn this off in settings)
 
+In an interface, you also need to turn on record details for the table in Airtable's properties panel
+
+**Lock map type** hides the buttons, so the map stays on the type you picked
+
 ## Hiding exact locations
 
 **Location detail** splits the map into squares and moves each dot to a random spot inside its square.

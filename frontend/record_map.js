@@ -17,7 +17,16 @@ function readCoordinate(record, field, limit) {
 }
 
 // Works in both kinds of extension, so it must not import from @airtable/blocks.
-export function RecordMap({records, settings, styleUrl, isDark, fitKey, colorUtils, onOpenRecords}) {
+export function RecordMap({
+    records,
+    settings,
+    styleUrl,
+    isDark,
+    fitKey,
+    colorUtils,
+    notice,
+    onOpenRecords,
+}) {
     const {latField, lngField, labelField, colorField, color} = settings;
     const {detailKm, limitsZoom, opensRecords} = settings;
     // Lets the toolbar respond before a big map redraws.
@@ -84,6 +93,7 @@ export function RecordMap({records, settings, styleUrl, isDark, fitKey, colorUti
                 onOpenRecords={opensRecords ? openRecords : null}
             />
             <div className="notes">
+                {notice && <p>{notice}</p>}
                 {choices.length > 0 && (
                     <ul className="legend">
                         {choices.map((choice) => (

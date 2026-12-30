@@ -40,6 +40,7 @@ export function useSettings(base) {
         limitsZoom: config.get('limitsZoom') !== false,
         opensRecords: config.get('opensRecords') !== false,
         mode: MODES.find(({id}) => id === config.get('mode'))?.id ?? 'dots',
+        locksMode: config.get('locksMode') === true,
         mapStyle: MAP_STYLES.find(({id}) => id === config.get('mapStyle'))?.id ?? 'auto',
         canEdit: config.hasPermissionToSet(),
         save: (key, value) => config.setAsync(key, value),
@@ -144,6 +145,8 @@ export function SettingsPanel({base, settings, isOpen, onToggle}) {
         limitsZoom,
         colorField,
         color,
+        mode,
+        locksMode,
         mapStyle,
         opensRecords,
         canEdit,
@@ -239,6 +242,13 @@ export function SettingsPanel({base, settings, isOpen, onToggle}) {
                             asFieldOptions(selectFields, 'None'),
                             'Find a field',
                         )}
+                        {picker('Map type', 'mode', {id: mode}, MODES)}
+                        <Switch
+                            label="Lock map type"
+                            isOn={locksMode}
+                            disabled={!canEdit}
+                            onChange={(value) => save('locksMode', value)}
+                        />
                         {picker('Map style', 'mapStyle', {id: mapStyle}, MAP_STYLES)}
                         <Switch
                             label="Open records on click"
