@@ -12,9 +12,10 @@ import {
 import topology from 'world-atlas/countries-50m.json';
 import {groupByCountry, loadCountries, parseCoordinate} from './geo.mjs';
 import {makePalette, NO_CHOICE_COLOR} from './colors.mjs';
-import {ModeIcon, SettingsIcon} from './icons';
+import {SettingsIcon} from './icons';
 import {MapView} from './map_view';
-import {MAP_STYLES, MODES, SettingsPanel, useSettings} from './settings';
+import {ModePicker} from './mode_picker';
+import {MAP_STYLES, SettingsPanel, useSettings} from './settings';
 import './style.css';
 
 const NO_GROUPS = [];
@@ -159,26 +160,11 @@ function App() {
                     <p className="empty">Pick the latitude and longitude fields to see your map.</p>
                 )}
                 <div className="toolbar">
-                    <div className="modes" role="group" aria-label="Map type">
-                        <span
-                            className="modes-highlight"
-                            style={{'--index': MODES.findIndex(({id}) => id === mode)}}
-                        />
-                        {MODES.map(({id, name}) => (
-                            <button
-                                key={id}
-                                type="button"
-                                title={name}
-                                aria-label={name}
-                                aria-pressed={mode === id}
-                                disabled={!canEdit}
-                                onClick={() => save('mode', id)}
-                            >
-                                <ModeIcon mode={id} />
-                                <span>{name}</span>
-                            </button>
-                        ))}
-                    </div>
+                    <ModePicker
+                        mode={mode}
+                        disabled={!canEdit}
+                        onChange={(id) => save('mode', id)}
+                    />
                     <button
                         type="button"
                         className="settings-toggle"
