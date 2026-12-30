@@ -79,7 +79,6 @@ main {
 
 .modes,
 .settings-toggle,
-.fit-button,
 .notes > * {
     background: var(--surface);
     border: 1px solid var(--border);
@@ -115,7 +114,6 @@ main {
 }
 
 .settings-toggle:hover,
-.fit-button:hover,
 .notes button:hover {
     background: var(--hover);
 }
@@ -125,10 +123,6 @@ main {
     color: var(--accent-shade);
     font-weight: 600;
     background: var(--accent-tint);
-}
-
-.fit-button {
-    padding: 6px 10px;
 }
 
 .settings-toggle {
@@ -144,10 +138,13 @@ main {
     background: var(--hover);
 }
 
-.fit-button {
-    position: absolute;
-    right: 10px;
-    bottom: 118px;
+.app .maplibregl-ctrl-group .show-all {
+    display: grid;
+    place-items: center;
+}
+
+.app .maplibregl-ctrl-group:empty {
+    display: none;
 }
 
 .notes {

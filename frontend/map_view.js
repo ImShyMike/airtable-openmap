@@ -1,7 +1,9 @@
 import {useEffect, useRef, useState} from 'react';
+import {createPortal} from 'react-dom';
 import {LngLatBounds, Map as MapLibreMap, NavigationControl, Popup, setWorkerUrl} from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import {findRepeatedLabels, heatIntensity} from './geo.mjs';
+import {ShowAllIcon} from './icons';
 import workerCode from './generated/maplibre-worker.md';
 
 setWorkerUrl(URL.createObjectURL(new Blob([workerCode], {type: 'text/javascript'})));
@@ -246,6 +248,7 @@ export function MapView({
     const fittedKey = useRef(null);
     const loadedStyle = useRef(null);
     const [styleVersion, setStyleVersion] = useState(0);
+    const [showAllSlot, setShowAllSlot] = useState(null);
     const [hasFailed, setHasFailed] = useState(false);
 
     useEffect(() => {
@@ -268,6 +271,10 @@ export function MapView({
         }
         mapRef.current = map;
         map.addControl(new NavigationControl({showCompass: false}), 'bottom-right');
+        const slot = document.createElement('div');
+        slot.className = 'maplibregl-ctrl maplibregl-ctrl-group';
+        map.addControl({onAdd: () => slot, onRemove: () => slot.remove()}, 'bottom-right');
+        setShowAllSlot(slot);
         const popup = new Popup({closeButton: false, closeOnClick: false, offset: 10});
         popupRef.current = popup;
 
@@ -354,15 +361,20 @@ export function MapView({
                     The map didn’t load. Check your connection, then reload the extension.
                 </p>
             )}
-            {points.length > 0 && (
-                <button
-                    type="button"
-                    className="fit-button"
-                    onClick={() => fitToPoints(mapRef.current, points, true)}
-                >
-                    Show all
-                </button>
-            )}
+            {showAllSlot &&
+                points.length > 0 &&
+                createPortal(
+                    <button
+                        type="button"
+                        className="show-all"
+                        title="Show all"
+                        aria-label="Show all"
+                        onClick={() => fitToPoints(mapRef.current, points, true)}
+                    >
+                        <ShowAllIcon />
+                    </button>,
+                    showAllSlot,
+                )}
         </div>
     );
 }

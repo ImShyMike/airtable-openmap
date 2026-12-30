@@ -26,6 +26,15 @@ export function SettingsIcon() {
     );
 }
 
+export function ShowAllIcon() {
+    return (
+        <Icon>
+            <path d="M2 5.5V2h3.5M10.5 2H14v3.5M14 10.5V14h-3.5M5.5 14H2v-3.5" />
+            <circle cx="8" cy="8" r="2" fill="currentColor" stroke="none" />
+        </Icon>
+    );
+}
+
 const MODE_SHAPES = {
     dots: (
         <g fill="currentColor" stroke="none">
