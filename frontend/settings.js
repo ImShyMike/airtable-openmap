@@ -1,5 +1,7 @@
+import {useEffect, useRef, useState} from 'react';
 import {useGlobalConfig} from '@airtable/blocks/base/ui';
 import {FieldType} from '@airtable/blocks/base/models';
+import {DEFAULT_COLOR, isHexColor} from './colors.mjs';
 
 export const MODES = [
     {id: 'dots', name: 'Dots'},
@@ -48,6 +50,7 @@ export function useSettings(base) {
                 ? null
                 : (fieldIn(table, 'labelFieldId') ?? table.primaryField),
         colorField: colorField?.type === FieldType.SINGLE_SELECT ? colorField : null,
+        color: isHexColor(config.get('color')) ? config.get('color') : DEFAULT_COLOR,
         mode: MODES.find(({id}) => id === config.get('mode'))?.id ?? 'dots',
         mapStyle: MAP_STYLES.find(({id}) => id === config.get('mapStyle'))?.id ?? 'auto',
         canEdit: config.hasPermissionToSet(),
@@ -75,8 +78,34 @@ function Select({label, value, options, placeholder, disabled, onChange}) {
     );
 }
 
+// Dragging in the color picker fires constantly, so this saves once it settles.
+function ColorPicker({label, value, disabled, onChange}) {
+    const [draft, setDraft] = useState(value);
+    const timer = useRef(null);
+    useEffect(() => setDraft(value), [value]);
+    useEffect(() => () => clearTimeout(timer.current), []);
+
+    return (
+        <label className="setting">
+            <span>{label}</span>
+            <input
+                type="color"
+                value={draft}
+                disabled={disabled}
+                onChange={({target}) => {
+                    const color = target.value;
+                    setDraft(color);
+                    clearTimeout(timer.current);
+                    timer.current = setTimeout(() => onChange(color), 200);
+                }}
+            />
+        </label>
+    );
+}
+
 export function SettingsPanel({base, settings}) {
-    const {table, view, latField, lngField, labelField, colorField, mapStyle, canEdit, save} = settings;
+    const {table, view, latField, lngField, labelField, colorField, color, mapStyle, canEdit, save} =
+        settings;
     const pickField = {name: 'Pick a field', disabled: true};
     const selectFields = table.fields.filter(({type}) => type === FieldType.SINGLE_SELECT);
     const select = (label, key, current, options, placeholder) => (
@@ -98,6 +127,12 @@ export function SettingsPanel({base, settings}) {
             {select('Latitude', 'latFieldId', latField, table.fields, pickField)}
             {select('Longitude', 'lngFieldId', lngField, table.fields, pickField)}
             {select('Label', 'labelFieldId', labelField, table.fields, {name: 'None'})}
+            <ColorPicker
+                label="Color"
+                value={color}
+                disabled={!canEdit}
+                onChange={(value) => save('color', value)}
+            />
             {select('Color by', 'colorFieldId', colorField, selectFields, {name: 'None'})}
             {select('Map style', 'mapStyle', {id: mapStyle}, MAP_STYLES)}
         </aside>

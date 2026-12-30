@@ -11,7 +11,8 @@ import {
 } from '@airtable/blocks/base/ui';
 import topology from 'world-atlas/countries-50m.json';
 import {groupByCountry, loadCountries, parseCoordinate} from './geo.mjs';
-import {DEEP_PURPLE, LAVENDER, MapView} from './map_view';
+import {makePalette, NO_CHOICE_COLOR} from './colors.mjs';
+import {MapView} from './map_view';
 import {MAP_STYLES, MODES, SettingsPanel, useSettings} from './settings';
 import './style.css';
 
@@ -26,8 +27,13 @@ function readCoordinate(record, field, limit) {
     );
 }
 
+function choiceColor(choice) {
+    return (choice?.color && colorUtils.getHexForColor(choice.color)) || NO_CHOICE_COLOR;
+}
+
 function RecordMap({settings, styleUrl, isDark}) {
-    const {table, view, latField, lngField, labelField, colorField, mode} = settings;
+    const {table, view, latField, lngField, labelField, colorField, color, mode} = settings;
+    const palette = useMemo(() => makePalette(color, isDark), [color, isDark]);
     const fields = [...new Set([latField, lngField, labelField, colorField].filter(Boolean))];
     const records = useRecords(view ?? table, {fields});
 
@@ -41,13 +47,12 @@ function RecordMap({settings, styleUrl, isDark}) {
                 skippedIds.push(record.id);
                 continue;
             }
-            const choice = colorField ? record.getCellValue(colorField) : null;
             points.push({
                 id: record.id,
                 lat,
                 lng,
                 label: labelField ? record.getCellValueAsString(labelField) : '',
-                color: choice?.color ? colorUtils.getHexForColor(choice.color) : null,
+                color: colorField ? choiceColor(record.getCellValue(colorField)) : null,
             });
         }
         return {points, skippedIds};
@@ -78,6 +83,7 @@ function RecordMap({settings, styleUrl, isDark}) {
                 points={points}
                 countryGroups={countryGroups}
                 styleUrl={styleUrl}
+                palette={palette}
                 isDark={isDark}
                 fitKey={[table.id, view?.id, latField.id, lngField.id].join()}
                 onOpenRecords={openRecords}
@@ -85,17 +91,13 @@ function RecordMap({settings, styleUrl, isDark}) {
             <div className="notes">
                 {choices.length > 0 && (
                     <ul className="legend">
-                        {choices.map(({id, name, color}) => (
-                            <li key={id}>
+                        {choices.map((choice) => (
+                            <li key={choice.id}>
                                 <span
                                     className="swatch"
-                                    style={{
-                                        background:
-                                            (color && colorUtils.getHexForColor(color)) ??
-                                            (isDark ? LAVENDER : DEEP_PURPLE),
-                                    }}
+                                    style={{background: choiceColor(choice)}}
                                 />
-                                {name}
+                                {choice.name}
                             </li>
                         ))}
                     </ul>
@@ -103,7 +105,12 @@ function RecordMap({settings, styleUrl, isDark}) {
                 {most > 1 && (
                     <div className="scale">
                         <span>1</span>
-                        <span className={isDark ? 'ramp ramp-dark' : 'ramp'} />
+                        <span
+                            className="ramp"
+                            style={{
+                                background: `linear-gradient(to right, ${palette.low}, ${palette.high})`,
+                            }}
+                        />
                         <span>{most.toLocaleString()}</span>
                     </div>
                 )}
@@ -130,8 +137,13 @@ function App() {
     const styleId = mapStyle === 'auto' ? colorScheme : mapStyle;
     const styleUrl = MAP_STYLES.find(({id}) => id === styleId).url;
 
+    const {color, tint, shade} = makePalette(settings.color, false);
+
     return (
-        <div className={`app ${colorScheme}`}>
+        <div
+            className={`app ${colorScheme}`}
+            style={{'--accent': color, '--accent-tint': tint, '--accent-shade': shade}}
+        >
             <main>
                 {isReady ? (
                     <RecordMap

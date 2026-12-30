@@ -6,8 +6,6 @@ import workerCode from './generated/maplibre-worker.md';
 
 setWorkerUrl(URL.createObjectURL(new Blob([workerCode], {type: 'text/javascript'})));
 
-export const LAVENDER = '#D7BAFF';
-export const DEEP_PURPLE = '#3F0A87';
 const FONT = ['Noto Sans Regular'];
 const CLUSTER_MAX_ZOOM = 17;
 const HEAT_RADIUS = 28;
@@ -44,7 +42,7 @@ function toGeoJson(mode, points, countryGroups) {
     };
 }
 
-function dotLayers(isDark, {filter, minzoom = 0} = {}) {
+function dotLayers(palette, isDark, {filter, minzoom = 0} = {}) {
     const shared = {source: SOURCE, minzoom, ...(filter ? {filter} : null)};
     return [
         {
@@ -53,7 +51,7 @@ function dotLayers(isDark, {filter, minzoom = 0} = {}) {
             type: 'circle',
             paint: {
                 'circle-radius': ['interpolate', ['linear'], ['zoom'], 2, 4, 12, 7],
-                'circle-color': ['coalesce', ['get', 'color'], isDark ? LAVENDER : DEEP_PURPLE],
+                'circle-color': ['coalesce', ['get', 'color'], palette.color],
                 'circle-stroke-width': 1.5,
                 'circle-stroke-color': isDark ? '#1b1b1f' : '#ffffff',
             },
@@ -79,7 +77,8 @@ function dotLayers(isDark, {filter, minzoom = 0} = {}) {
     ];
 }
 
-function layersFor({mode, isDark, points, countryGroups}) {
+function layersFor({mode, palette, isDark, points, countryGroups}) {
+    const {color, tint, shade, low, high, clear} = palette;
     if (mode === 'clusters') {
         return [
             {
@@ -89,9 +88,9 @@ function layersFor({mode, isDark, points, countryGroups}) {
                 filter: ['has', 'point_count'],
                 paint: {
                     'circle-radius': ['step', ['get', 'point_count'], 15, 10, 19, 100, 24, 1000, 30],
-                    'circle-color': LAVENDER,
+                    'circle-color': tint,
                     'circle-stroke-width': 2,
-                    'circle-stroke-color': DEEP_PURPLE,
+                    'circle-stroke-color': color,
                 },
             },
             {
@@ -105,13 +104,12 @@ function layersFor({mode, isDark, points, countryGroups}) {
                     'text-size': 13,
                     'text-allow-overlap': true,
                 },
-                paint: {'text-color': DEEP_PURPLE},
+                paint: {'text-color': shade},
             },
-            ...dotLayers(isDark, {filter: ['!', ['has', 'point_count']]}),
+            ...dotLayers(palette, isDark, {filter: ['!', ['has', 'point_count']]}),
         ];
     }
     if (mode === 'heatmap') {
-        const [low, high] = isDark ? [DEEP_PURPLE, LAVENDER] : [LAVENDER, DEEP_PURPLE];
         return [
             {
                 id: 'record-heat',
@@ -134,7 +132,7 @@ function layersFor({mode, isDark, points, countryGroups}) {
                         ['linear'],
                         ['heatmap-density'],
                         0,
-                        'rgba(215, 186, 255, 0)',
+                        clear,
                         0.15,
                         low,
                         1,
@@ -142,11 +140,10 @@ function layersFor({mode, isDark, points, countryGroups}) {
                     ],
                 },
             },
-            ...dotLayers(isDark, {minzoom: 11}),
+            ...dotLayers(palette, isDark, {minzoom: 11}),
         ];
     }
     if (mode === 'countries') {
-        const [low, high] = isDark ? [DEEP_PURPLE, LAVENDER] : [LAVENDER, DEEP_PURPLE];
         const maxCount = countryGroups.reduce((max, {ids}) => Math.max(max, ids.length), 1);
         return [
             {
@@ -161,7 +158,7 @@ function layersFor({mode, isDark, points, countryGroups}) {
             },
         ];
     }
-    return dotLayers(isDark);
+    return dotLayers(palette, isDark);
 }
 
 function countryColor(low, high, maxCount) {
@@ -169,7 +166,7 @@ function countryColor(low, high, maxCount) {
     return ['interpolate', ['linear'], ['sqrt', ['get', 'count']], 1, low, Math.sqrt(maxCount), high];
 }
 
-function drawRecords(map, {mode, points, countryGroups, isDark}) {
+function drawRecords(map, {mode, points, countryGroups, palette, isDark}) {
     for (const {id} of map.getStyle().layers) {
         if (id.startsWith('record-')) map.removeLayer(id);
     }
@@ -183,7 +180,7 @@ function drawRecords(map, {mode, points, countryGroups, isDark}) {
             : null),
     });
     const firstPlaceName = map.getStyle().layers.find(({type}) => type === 'symbol')?.id;
-    for (const layer of layersFor({mode, isDark, points, countryGroups})) {
+    for (const layer of layersFor({mode, palette, isDark, points, countryGroups})) {
         const goesUnderPlaceNames = layer.type === 'heatmap' || layer.type === 'fill';
         map.addLayer(layer, goesUnderPlaceNames ? firstPlaceName : undefined);
     }
@@ -223,7 +220,16 @@ function tooltipText(features) {
     return others > 0 ? `${name} and ${others} more` : name;
 }
 
-export function MapView({mode, points, countryGroups, styleUrl, isDark, fitKey, onOpenRecords}) {
+export function MapView({
+    mode,
+    points,
+    countryGroups,
+    styleUrl,
+    palette,
+    isDark,
+    fitKey,
+    onOpenRecords,
+}) {
     const containerRef = useRef(null);
     const mapRef = useRef(null);
     const popupRef = useRef(null);
@@ -319,8 +325,8 @@ export function MapView({mode, points, countryGroups, styleUrl, isDark, fitKey, 
         const map = mapRef.current;
         if (!map || !styleVersion || !map.style?._loaded) return;
         popupRef.current.remove();
-        drawRecords(map, {mode, points, countryGroups, isDark});
-    }, [styleVersion, mode, points, countryGroups, isDark]);
+        drawRecords(map, {mode, points, countryGroups, palette, isDark});
+    }, [styleVersion, mode, points, countryGroups, palette, isDark]);
 
     useEffect(() => {
         const map = mapRef.current;
