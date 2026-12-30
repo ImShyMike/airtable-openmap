@@ -10,6 +10,7 @@ const FONT = ['Noto Sans Regular'];
 const CLUSTER_MAX_ZOOM = 17;
 const HEAT_RADIUS = 28;
 const SOURCE = 'records';
+const NARROW_WIDTH = 480;
 const CLICKABLE_LAYERS = ['record-dots', 'record-clusters', 'record-countries'];
 
 function toGeoJson(mode, points, countryGroups) {
@@ -205,6 +206,14 @@ function featuresAt(map, {x, y}) {
     );
 }
 
+function collapseCreditsIfNarrow(map) {
+    const container = map.getContainer();
+    if (container.clientWidth > NARROW_WIDTH) return;
+    container
+        .querySelector('.maplibregl-ctrl-attrib')
+        ?.classList.remove('maplibregl-compact-show');
+}
+
 function uniqueIds(features) {
     return [...new Set(features.map(({properties}) => properties.id).filter(Boolean))];
 }
@@ -262,6 +271,8 @@ export function MapView({
         const popup = new Popup({closeButton: false, closeOnClick: false, offset: 10});
         popupRef.current = popup;
 
+        map.on('load', () => collapseCreditsIfNarrow(map));
+        map.on('resize', () => collapseCreditsIfNarrow(map));
         map.on('style.load', () => {
             setHasFailed(false);
             setStyleVersion((version) => version + 1);

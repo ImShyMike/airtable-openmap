@@ -49,6 +49,7 @@ body {
 }
 
 main {
+    container-type: inline-size;
     position: relative;
     flex: 1;
     min-width: 0;
@@ -66,7 +67,7 @@ main {
     left: 10px;
     right: 10px;
     display: flex;
-    flex-wrap: wrap;
+    align-items: flex-start;
     justify-content: space-between;
     gap: 8px;
     pointer-events: none;
@@ -87,20 +88,32 @@ main {
 
 .modes {
     display: flex;
-    overflow: hidden;
+    gap: 2px;
+    padding: 3px;
 }
 
 .modes button {
-    padding: 6px 10px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    height: 28px;
+    padding: 0 9px;
+    color: var(--muted);
     background: none;
     border: 0;
+    border-radius: 4px;
 }
 
-.modes button + button {
-    border-left: 1px solid var(--border);
+.icon {
+    display: block;
+    flex: none;
 }
 
-.modes button:hover:not(:disabled),
+.modes button:hover:not(:disabled) {
+    color: var(--text);
+    background: var(--hover);
+}
+
 .settings-toggle:hover,
 .fit-button:hover,
 .notes button:hover {
@@ -110,12 +123,25 @@ main {
 .modes button[aria-pressed='true'],
 .modes button[aria-pressed='true']:hover {
     color: var(--accent-shade);
+    font-weight: 600;
     background: var(--accent-tint);
 }
 
-.settings-toggle,
 .fit-button {
     padding: 6px 10px;
+}
+
+.settings-toggle {
+    display: grid;
+    place-items: center;
+    box-sizing: border-box;
+    width: 36px;
+    height: 36px;
+    padding: 0;
+}
+
+.settings-toggle[aria-expanded='true'] {
+    background: var(--hover);
 }
 
 .fit-button {
@@ -217,15 +243,17 @@ main {
     border-radius: 4px;
 }
 
-@media (max-width: 480px) {
-    .notes {
-        bottom: 44px;
+@container (max-width: 480px) {
+    .modes button:not([aria-pressed='true']) span {
+        display: none;
     }
+}
 
+@media (max-width: 480px) {
     .settings {
         z-index: 3;
         position: absolute;
-        inset: 52px 0 0 auto;
+        inset: 56px 0 0 auto;
         background: var(--surface);
         border-top: 1px solid var(--border);
     }
@@ -258,4 +286,10 @@ main {
 .app.dark .maplibregl-ctrl-icon,
 .app.dark .maplibregl-ctrl-attrib-button {
     filter: invert(1);
+}
+
+.modes,
+.settings-toggle {
+    border-radius: 6px;
+    box-shadow: 0 1px 3px rgb(0 0 0 / 15%);
 }

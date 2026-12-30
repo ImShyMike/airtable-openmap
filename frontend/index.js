@@ -12,6 +12,7 @@ import {
 import topology from 'world-atlas/countries-50m.json';
 import {groupByCountry, loadCountries, parseCoordinate} from './geo.mjs';
 import {makePalette, NO_CHOICE_COLOR} from './colors.mjs';
+import {ModeIcon, SettingsIcon} from './icons';
 import {MapView} from './map_view';
 import {MAP_STYLES, MODES, SettingsPanel, useSettings} from './settings';
 import './style.css';
@@ -161,21 +162,26 @@ function App() {
                             <button
                                 key={id}
                                 type="button"
+                                title={name}
+                                aria-label={name}
                                 aria-pressed={mode === id}
                                 disabled={!canEdit}
                                 onClick={() => save('mode', id)}
                             >
-                                {name}
+                                <ModeIcon mode={id} />
+                                <span>{name}</span>
                             </button>
                         ))}
                     </div>
                     <button
                         type="button"
                         className="settings-toggle"
+                        title="Settings"
+                        aria-label="Settings"
                         aria-expanded={isOpen}
                         onClick={() => setIsOpen(!isOpen)}
                     >
-                        Settings
+                        <SettingsIcon />
                     </button>
                 </div>
             </main>
