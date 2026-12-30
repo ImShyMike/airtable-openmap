@@ -1,4 +1,4 @@
-import {useDeferredValue, useMemo, useRef, useState} from 'react';
+import {useDeferredValue, useMemo, useState} from 'react';
 import {
     colorUtils,
     expandRecord,
@@ -12,7 +12,6 @@ import {
 import topology from 'world-atlas/countries-50m.json';
 import {groupByCountry, loadCountries, parseCoordinate} from './geo.mjs';
 import {makePalette, NO_CHOICE_COLOR} from './colors.mjs';
-import {SettingsIcon} from './icons';
 import {MapView} from './map_view';
 import {ModePicker} from './mode_picker';
 import {MAP_STYLES, SettingsPanel, useSettings} from './settings';
@@ -140,7 +139,6 @@ function App() {
     const {latField, lngField, mode, mapStyle, canEdit, save} = settings;
     const isReady = Boolean(latField && lngField);
     const [isOpen, setIsOpen] = useState(!isReady);
-    const toggleRef = useRef(null);
     useSettingsButton(() => setIsOpen((open) => !open));
 
     const styleId = mapStyle === 'auto' ? colorScheme : mapStyle;
@@ -170,27 +168,13 @@ function App() {
                         disabled={!canEdit}
                         onChange={(id) => save('mode', id)}
                     />
-                    <button
-                        type="button"
-                        className="settings-toggle"
-                        title="Settings"
-                        aria-label="Settings"
-                        ref={toggleRef}
-                        aria-expanded={isOpen}
-                        onClick={() => setIsOpen(true)}
-                    >
-                        <SettingsIcon />
-                    </button>
                 </div>
             </main>
             <SettingsPanel
                 base={base}
                 settings={settings}
                 isOpen={isOpen}
-                onClose={() => {
-                    setIsOpen(false);
-                    toggleRef.current.focus();
-                }}
+                onToggle={() => setIsOpen(!isOpen)}
             />
         </div>
     );
