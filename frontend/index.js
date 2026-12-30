@@ -1,4 +1,4 @@
-import {useMemo, useState} from 'react';
+import {useDeferredValue, useMemo, useState} from 'react';
 import {
     colorUtils,
     expandRecord,
@@ -33,7 +33,9 @@ function choiceColor(choice) {
 }
 
 function RecordMap({settings, styleUrl, isDark}) {
-    const {table, view, latField, lngField, labelField, colorField, color, mode} = settings;
+    const {table, view, latField, lngField, labelField, colorField, color} = settings;
+    // Lets the toolbar respond before a big map redraws.
+    const mode = useDeferredValue(settings.mode);
     const palette = useMemo(() => makePalette(color, isDark), [color, isDark]);
     const fields = [...new Set([latField, lngField, labelField, colorField].filter(Boolean))];
     const records = useRecords(view ?? table, {fields});
@@ -158,6 +160,10 @@ function App() {
                 )}
                 <div className="toolbar">
                     <div className="modes" role="group" aria-label="Map type">
+                        <span
+                            className="modes-highlight"
+                            style={{'--index': MODES.findIndex(({id}) => id === mode)}}
+                        />
                         {MODES.map(({id, name}) => (
                             <button
                                 key={id}
