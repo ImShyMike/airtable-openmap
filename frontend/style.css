@@ -1,0 +1,255 @@
+html,
+body {
+    height: 100%;
+    margin: 0;
+}
+
+.app {
+    --surface: #ffffff;
+    --text: #1d1f25;
+    --muted: #5b5f6b;
+    --border: #d5d7dd;
+    --hover: #f2f2f5;
+    position: fixed;
+    inset: 0;
+    display: flex;
+    color: var(--text);
+    background: var(--surface);
+    font: 13px/1.4 -apple-system, system-ui, 'Segoe UI', Roboto, sans-serif;
+}
+
+.app.dark {
+    --surface: #242428;
+    --text: #f2f2f5;
+    --muted: #b3b5bf;
+    --border: #45464f;
+    --hover: #33343a;
+    color-scheme: dark;
+}
+
+.app p {
+    margin: 0;
+}
+
+.app button,
+.app select {
+    font: inherit;
+    color: inherit;
+}
+
+.app button:not(:disabled) {
+    cursor: pointer;
+}
+
+.app button:focus-visible,
+.app select:focus-visible {
+    outline: 2px solid #8a4fe0;
+    outline-offset: 1px;
+}
+
+main {
+    position: relative;
+    flex: 1;
+    min-width: 0;
+}
+
+.map,
+.map-canvas {
+    position: absolute;
+    inset: 0;
+}
+
+.toolbar {
+    position: absolute;
+    top: 10px;
+    left: 10px;
+    right: 10px;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 8px;
+    pointer-events: none;
+}
+
+.toolbar > * {
+    pointer-events: auto;
+}
+
+.modes,
+.settings-toggle,
+.fit-button,
+.notes > * {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+}
+
+.modes {
+    display: flex;
+    overflow: hidden;
+}
+
+.modes button {
+    padding: 6px 10px;
+    background: none;
+    border: 0;
+}
+
+.modes button + button {
+    border-left: 1px solid var(--border);
+}
+
+.modes button:hover:not(:disabled),
+.settings-toggle:hover,
+.fit-button:hover,
+.notes button:hover {
+    background: var(--hover);
+}
+
+.modes button[aria-pressed='true'],
+.modes button[aria-pressed='true']:hover {
+    color: #3f0a87;
+    background: #d7baff;
+}
+
+.settings-toggle,
+.fit-button {
+    padding: 6px 10px;
+}
+
+.fit-button {
+    position: absolute;
+    right: 10px;
+    bottom: 118px;
+}
+
+.notes {
+    position: absolute;
+    left: 10px;
+    bottom: 10px;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+    max-width: calc(100% - 70px);
+}
+
+.notes > * {
+    padding: 5px 8px;
+}
+
+.legend {
+    max-height: 160px;
+    margin: 0;
+    overflow-y: auto;
+    list-style: none;
+}
+
+.swatch {
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    margin-right: 6px;
+    border-radius: 50%;
+}
+
+.scale {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.ramp {
+    width: 90px;
+    height: 10px;
+    background: linear-gradient(to right, #d7baff, #3f0a87);
+}
+
+.ramp-dark {
+    background: linear-gradient(to left, #d7baff, #3f0a87);
+}
+
+.empty,
+.map-error {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: min(260px, 80%);
+    text-align: center;
+    transform: translate(-50%, -50%);
+}
+
+.settings > p {
+    margin-bottom: 12px;
+}
+
+.settings {
+    box-sizing: border-box;
+    width: 220px;
+    padding: 12px;
+    overflow-y: auto;
+    border-left: 1px solid var(--border);
+}
+
+.setting {
+    display: block;
+    margin-bottom: 12px;
+}
+
+.setting span {
+    display: block;
+    margin-bottom: 4px;
+    color: var(--muted);
+}
+
+.setting select {
+    box-sizing: border-box;
+    width: 100%;
+    padding: 6px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+}
+
+@media (max-width: 480px) {
+    .notes {
+        bottom: 44px;
+    }
+
+    .settings {
+        z-index: 3;
+        position: absolute;
+        inset: 52px 0 0 auto;
+        background: var(--surface);
+        border-top: 1px solid var(--border);
+    }
+}
+
+.app .maplibregl-popup {
+    pointer-events: none;
+}
+
+.app .maplibregl-popup-content {
+    padding: 5px 8px;
+    color: #1d1f25;
+    font: inherit;
+}
+
+.app.dark .maplibregl-ctrl-group,
+.app.dark .maplibregl-ctrl-attrib {
+    color: var(--text);
+    background-color: var(--surface);
+}
+
+.app.dark .maplibregl-ctrl-attrib a {
+    color: inherit;
+}
+
+.app.dark .maplibregl-ctrl-group button + button {
+    border-color: var(--border);
+}
+
+.app.dark .maplibregl-ctrl-icon,
+.app.dark .maplibregl-ctrl-attrib-button {
+    filter: invert(1);
+}
