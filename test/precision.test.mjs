@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {blurLocation, maxZoomFor, parseDistance} from '../frontend/precision.mjs';
+import {blurLocations, maxZoomFor, parseDistance} from '../frontend/precision.mjs';
 
 function distanceKm(a, b) {
     const rad = (degrees) => (degrees * Math.PI) / 180;
@@ -11,27 +11,58 @@ function distanceKm(a, b) {
 }
 
 test('keeps exact locations untouched', () => {
-    const point = {id: 'a', lat: 44.4759, lng: -73.2121};
-    assert.equal(blurLocation(point, 0), point);
+    const points = [{id: 'a', lat: 44.4759, lng: -73.2121}];
+    assert.equal(blurLocations(points, 0), points);
 });
 
-test('stays valid and within the chosen distance everywhere', () => {
+test('stays valid and close by everywhere', () => {
     for (const km of [0.1, 1, 10, 100, 1000]) {
+        const points = [];
         for (let lat = -90; lat <= 90; lat += 7.5) {
-            for (let lng = -180; lng <= 180; lng += 11.25) {
-                const blurred = blurLocation({lat, lng}, km);
-                assert.ok(Math.abs(blurred.lat) <= 90 && Math.abs(blurred.lng) <= 180);
-                assert.ok(distanceKm({lat, lng}, blurred) <= km, `${km} km at ${lat}, ${lng}`);
-            }
+            for (let lng = -180; lng <= 180; lng += 11.25) points.push({id: `${lat}/${lng}`, lat, lng});
         }
+        blurLocations(points, km).forEach((blurred, i) => {
+            assert.ok(Math.abs(blurred.lat) <= 90 && Math.abs(blurred.lng) <= 180);
+            assert.ok(distanceKm(points[i], blurred) <= km * 1.5, `${km} km at ${points[i].id}`);
+        });
     }
 });
 
-test('gives neighbors the same spot', () => {
-    const spot = blurLocation({lat: 44.4759, lng: -73.2121}, 10);
-    const neighbor = blurLocation({lat: spot.lat + 0.01, lng: spot.lng - 0.01}, 10);
-    assert.deepEqual(neighbor, spot);
-    assert.deepEqual(blurLocation(spot, 10), spot);
+test('gives nothing away about where in the square a record is', () => {
+    const at = (lat, lng) => blurLocations([{id: 'rec1', lat, lng}], 100)[0];
+    const {lat, lng} = at(44.4759, -73.2121);
+    for (const [otherLat, otherLng] of [
+        [44.4759, -73.2],
+        [44.5, -73.2121],
+        [44.49, -73.25],
+    ]) {
+        const other = at(otherLat, otherLng);
+        assert.deepEqual([other.lat, other.lng], [lat, lng]);
+    }
+});
+
+test('spreads neighbors out over the square', () => {
+    const points = Array.from({length: 400}, (_, i) => ({
+        id: `rec${i}`,
+        lat: 44.4759 + i * 1e-6,
+        lng: -73.2121,
+    }));
+    const blurred = blurLocations(points, 10);
+    const quarters = [0, 0, 0, 0];
+    const middle = (key) => {
+        const values = blurred.map((point) => point[key]);
+        return (Math.min(...values) + Math.max(...values)) / 2;
+    };
+    const [midLat, midLng] = [middle('lat'), middle('lng')];
+    for (const {lat, lng} of blurred) quarters[(lat > midLat ? 2 : 0) + (lng > midLng ? 1 : 0)]++;
+    assert.equal(new Set(blurred.map(({lat, lng}) => `${lat},${lng}`)).size, 400);
+    assert.ok(Math.min(...quarters) > 60, quarters.join());
+});
+
+test('keeps records at the same place together, in any order', () => {
+    const points = ['b', 'a', 'c'].map((id) => ({id, lat: 44.4759, lng: -73.2121}));
+    const spots = [...blurLocations(points, 10), ...blurLocations([...points].reverse(), 10)];
+    assert.equal(new Set(spots.map(({lat, lng}) => `${lat},${lng}`)).size, 1);
 });
 
 test('limits zoom more for bigger distances', () => {

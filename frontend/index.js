@@ -13,7 +13,7 @@ import topology from 'world-atlas/countries-50m.json';
 import {groupByCountry, loadCountries, parseCoordinate} from './geo.mjs';
 import {makePalette, NO_CHOICE_COLOR} from './colors.mjs';
 import {MapView} from './map_view';
-import {blurLocation, maxZoomFor} from './precision.mjs';
+import {blurLocations, maxZoomFor} from './precision.mjs';
 import {ModePicker} from './mode_picker';
 import {MAP_STYLES, SettingsPanel, useSettings} from './settings';
 import './style.css';
@@ -63,10 +63,7 @@ function RecordMap({settings, styleUrl, isDark}) {
         return {points, skippedIds};
     }, [records, latField, lngField, labelField, colorField]);
 
-    const shownPoints = useMemo(
-        () => points.map((point) => blurLocation(point, detailKm)),
-        [points, detailKm],
-    );
+    const shownPoints = useMemo(() => blurLocations(points, detailKm), [points, detailKm]);
 
     const countryGroups = useMemo(() => {
         if (mode !== 'countries') return NO_GROUPS;

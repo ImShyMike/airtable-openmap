@@ -15,8 +15,9 @@ Click a dot, a cluster or a country to open its records.
 
 ## Hiding exact locations
 
-**Location detail** moves each dot to the middle of a grid square, so people in the same square
-share one spot. **Limit zoom** stops the map from zooming in further than that.
+**Location detail** splits the map into squares and moves each dot to a random spot inside its
+square. The spot stays the same every time. **Limit zoom** stops the map from zooming in further
+than the square.
 
 This only changes what the map shows. Anyone who can open the base can still see the coordinates in
 the table.
