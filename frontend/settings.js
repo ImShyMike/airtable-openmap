@@ -4,32 +4,11 @@ import {FieldType} from '@airtable/blocks/base/models';
 import {DEFAULT_COLOR, isHexColor, parseHexColor} from './colors.mjs';
 import {DistanceField, Switch} from './controls';
 import {CloseIcon, SettingsIcon} from './icons';
+import {guessLat, guessLng, MAP_STYLES, MODES} from './options';
 import {Picker} from './picker';
 import {DEFAULT_CUSTOM_KM, DETAIL_LEVELS, parseDistance} from './precision.mjs';
 
-export const MODES = [
-    {id: 'dots', name: 'Dots'},
-    {id: 'clusters', name: 'Clusters'},
-    {id: 'heatmap', name: 'Heatmap'},
-    {id: 'countries', name: 'Countries'},
-];
-
-export const MAP_STYLES = [
-    {id: 'auto', name: 'Match Airtable'},
-    {id: 'light', name: 'Light', url: 'https://tiles.openfreemap.org/styles/positron'},
-    {id: 'dark', name: 'Dark', url: 'https://tiles.openfreemap.org/styles/dark'},
-    {id: 'streets', name: 'Streets', url: 'https://tiles.openfreemap.org/styles/liberty'},
-];
-
 const NONE = '';
-
-function guessField(table, pattern) {
-    return table.fields.find(({name}) => pattern.test(name.trim())) ?? null;
-}
-const guessLat = (table) => guessField(table, /^lat(itude)?\b/i) ?? guessField(table, /\blat(itude)?\b/i);
-const guessLng = (table) =>
-    guessField(table, /^(lng|lon|long|longitude)\b/i) ??
-    guessField(table, /\b(lng|lon|long|longitude)\b/i);
 
 export function useSettings(base) {
     const config = useGlobalConfig();

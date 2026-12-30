@@ -28,6 +28,13 @@ npm test
 block run
 ```
 
+There are two extensions that share the same code:
+
+- **Base extension** (Data tab): run `block` commands in the main folder
+- **Interface extension** (custom element): run `block` commands in the `interface` folder
+
+Each one has its own `.block/remote.json`, with its own extension ID.
+
 In the [fish shell](https://fishshell.com), `block` is a builtin, so you need to add `command` before `block`
 
 ## Credits

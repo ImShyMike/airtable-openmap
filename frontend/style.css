@@ -306,7 +306,8 @@ main {
     width: clamp(120px, 100% - 290px, 260px);
 }
 
-.settings h2 {
+.settings h2,
+.record-list h2 {
     flex: none;
     box-sizing: border-box;
     height: 36px;
@@ -369,7 +370,8 @@ main {
 }
 
 .setting-control .icon,
-.popover .icon {
+.popover .icon,
+.popover-search .icon {
     color: var(--muted);
 }
 
@@ -554,8 +556,78 @@ main {
     color: var(--muted);
 }
 
+.record-list {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    z-index: 3;
+    display: flex;
+    flex-direction: column;
+    box-sizing: border-box;
+    width: min(250px, calc(100% - 20px));
+    max-height: min(420px, calc(100% - 20px));
+    overflow: hidden;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    box-shadow: 0 4px 16px rgb(0 0 0 / 18%);
+    animation: fade-in 160ms ease-out;
+}
+
+.record-list-close {
+    position: absolute;
+    top: 0;
+    right: 0;
+    display: grid;
+    place-items: center;
+    width: 34px;
+    height: 34px;
+    padding: 0;
+    background: none;
+    border: 0;
+    border-radius: 5px;
+}
+
+.record-list-close:hover {
+    background: var(--hover);
+}
+
+.record-list ul {
+    min-height: 0;
+    margin: 0;
+    padding: 4px;
+    overflow-y: auto;
+    list-style: none;
+}
+
+.record-list li button {
+    width: 100%;
+    padding: 6px 8px;
+    overflow: hidden;
+    text-align: left;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    background: none;
+    border: 0;
+    border-radius: 4px;
+}
+
+.record-list li button:hover {
+    background: var(--hover);
+}
+
+.app .record-list button:focus-visible {
+    outline-offset: -2px;
+}
+
+.app .record-list p {
+    padding: 8px 12px;
+    color: var(--muted);
+}
+
 @media (prefers-reduced-motion: reduce) {
-    .notes > * {
+    .notes > *,
+    .record-list {
         animation: none;
     }
 

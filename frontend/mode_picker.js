@@ -1,12 +1,11 @@
 import {useLayoutEffect, useRef, useState} from 'react';
 import {ModeIcon} from './icons';
-import {MODES} from './settings';
+import {MODES} from './options';
 
 const BAR_PADDING = 6;
 const ICON_BUTTON_WIDTH = 34;
-const SETTINGS_BUTTON_SPACE = 44;
 
-export function ModePicker({mode, disabled, onChange}) {
+export function ModePicker({mode, disabled = false, reservedWidth = 0, onChange}) {
     const barRef = useRef(null);
     const [nameWidths, setNameWidths] = useState(null);
     const [availableWidth, setAvailableWidth] = useState(Infinity);
@@ -16,12 +15,12 @@ export function ModePicker({mode, disabled, onChange}) {
         setNameWidths(names.map((name) => name.getBoundingClientRect().width));
 
         const toolbar = barRef.current.parentElement;
-        const updateWidth = () => setAvailableWidth(toolbar.clientWidth - SETTINGS_BUTTON_SPACE);
+        const updateWidth = () => setAvailableWidth(toolbar.clientWidth - reservedWidth);
         updateWidth();
         const observer = new ResizeObserver(updateWidth);
         observer.observe(toolbar);
         return () => observer.disconnect();
-    }, []);
+    }, [reservedWidth]);
 
     const selected = MODES.findIndex(({id}) => id === mode);
     const fullWidth = (nameWidths ?? []).reduce(

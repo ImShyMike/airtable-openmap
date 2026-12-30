@@ -2,6 +2,8 @@ import {useEffect, useRef, useState} from 'react';
 import {createPortal} from 'react-dom';
 import {LngLatBounds, Map as MapLibreMap, NavigationControl, Popup, setWorkerUrl} from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
+// Has to come after MapLibre's styles to override them.
+import './style.css';
 import {ShowAllIcon} from './icons';
 import {CLUSTER_MAX_ZOOM, RecordLayers} from './record_layers';
 import workerCode from './generated/maplibre-worker.md';
@@ -36,8 +38,8 @@ function tooltipText(features) {
     }
     if (kind === 'record-clusters') return `${properties.point_count.toLocaleString()} records`;
     const others = uniqueIds(features).length - 1;
-    const name = properties.label || 'Unnamed record';
-    return others > 0 ? `${name} and ${others} more` : name;
+    if (!properties.label) return others > 0 ? `${others + 1} records` : null;
+    return others > 0 ? `${properties.label} and ${others} more` : properties.label;
 }
 
 export function MapView({
@@ -105,7 +107,8 @@ export function MapView({
                 features[0]?.kind === 'record-clusters' ||
                 (features.length > 0 && latest.current.onOpenRecords);
             map.getCanvas().style.cursor = isClickable ? 'pointer' : '';
-            if (features.length) popup.setLngLat(lngLat).setText(tooltipText(features)).addTo(map);
+            const text = features.length ? tooltipText(features) : null;
+            if (text) popup.setLngLat(lngLat).setText(text).addTo(map);
             else popup.remove();
         });
         map.on('mouseout', () => popup.remove());

@@ -1,4 +1,4 @@
-import {useDeferredValue, useMemo, useState} from 'react';
+import {useState} from 'react';
 import {
     colorUtils,
     expandRecord,
@@ -9,135 +9,31 @@ import {
     useRecords,
     useSettingsButton,
 } from '@airtable/blocks/base/ui';
-import topology from 'world-atlas/countries-50m.json';
-import {groupByCountry, loadCountries, parseCoordinate} from './geo.mjs';
-import {makePalette, NO_CHOICE_COLOR} from './colors.mjs';
-import {MapView} from './map_view';
-import {blurLocations, maxZoomFor} from './precision.mjs';
-import {ModePicker} from './mode_picker';
-import {MAP_STYLES, SettingsPanel, useSettings} from './settings';
-import './style.css';
+import {MapFrame} from './map_frame';
+import {uniqueFields} from './options';
+import {RecordMap} from './record_map';
+import {SettingsPanel, useSettings} from './settings';
 
-const NO_GROUPS = [];
-let countries = null;
+const SETTINGS_BUTTON_SPACE = 44;
 
-function readCoordinate(record, field, limit) {
-    const value = record.getCellValue(field);
-    return parseCoordinate(
-        typeof value === 'number' ? value : record.getCellValueAsString(field),
-        limit,
-    );
+function openRecords(records) {
+    if (records.length === 1) expandRecord(records[0]);
+    else expandRecordList(records);
 }
 
-function choiceColor(choice) {
-    return (choice?.color && colorUtils.getHexForColor(choice.color)) || NO_CHOICE_COLOR;
-}
-
-function RecordMap({settings, styleUrl, isDark}) {
-    const {table, view, latField, lngField, labelField, colorField, color} = settings;
-    const {detailKm, limitsZoom, opensRecords} = settings;
-    // Lets the toolbar respond before a big map redraws.
-    const mode = useDeferredValue(settings.mode);
-    const palette = useMemo(() => makePalette(color, isDark), [color, isDark]);
-    const fields = [...new Set([latField, lngField, labelField, colorField].filter(Boolean))];
+function BaseMap({settings, mapStyle}) {
+    const {table, view, latField, lngField, labelField, colorField} = settings;
+    const fields = uniqueFields([latField, lngField, labelField, colorField]);
     const records = useRecords(view ?? table, {fields});
-
-    const {points, skippedIds} = useMemo(() => {
-        const points = [];
-        const skippedIds = [];
-        for (const record of records) {
-            const lat = readCoordinate(record, latField, 90);
-            const lng = readCoordinate(record, lngField, 180);
-            if (lat === null || lng === null) {
-                skippedIds.push(record.id);
-                continue;
-            }
-            points.push({
-                id: record.id,
-                lat,
-                lng,
-                label: labelField ? record.getCellValueAsString(labelField) : '',
-                color: colorField ? choiceColor(record.getCellValue(colorField)) : null,
-            });
-        }
-        return {points, skippedIds};
-    }, [records, latField, lngField, labelField, colorField]);
-
-    const shownPoints = useMemo(() => blurLocations(points, detailKm), [points, detailKm]);
-
-    const countryGroups = useMemo(() => {
-        if (mode !== 'countries') return NO_GROUPS;
-        countries ??= loadCountries(topology);
-        return groupByCountry(countries, points);
-    }, [mode, points]);
-
-    const openRecords = (ids) => {
-        const wanted = new Set(ids);
-        const found = records.filter(({id}) => wanted.has(id));
-        if (found.length === 1) expandRecord(found[0]);
-        else if (found.length) expandRecordList(found);
-    };
-
-    const skippedText = `${skippedIds.length.toLocaleString()} without a valid location`;
-    const placed = countryGroups.reduce((total, {ids}) => total + ids.length, 0);
-    const outside = mode === 'countries' ? points.length - placed : 0;
-    const most = countryGroups.reduce((max, {ids}) => Math.max(max, ids.length), 0);
-    const choices = colorField && mode !== 'countries' ? (colorField.options?.choices ?? []) : [];
-
     return (
-        <>
-            <MapView
-                mode={mode}
-                points={shownPoints}
-                maxZoom={limitsZoom ? maxZoomFor(detailKm) : null}
-                countryGroups={countryGroups}
-                styleUrl={styleUrl}
-                palette={palette}
-                isDark={isDark}
-                fitKey={[table.id, view?.id, latField.id, lngField.id].join()}
-                onOpenRecords={opensRecords ? openRecords : null}
-            />
-            <div className="notes">
-                {choices.length > 0 && (
-                    <ul className="legend">
-                        {choices.map((choice) => (
-                            <li key={choice.id}>
-                                <span
-                                    className="swatch"
-                                    style={{background: choiceColor(choice)}}
-                                />
-                                {choice.name}
-                            </li>
-                        ))}
-                    </ul>
-                )}
-                {most > 1 && (
-                    <div className="scale">
-                        <span>1</span>
-                        <span
-                            className="ramp"
-                            style={{
-                                background: `linear-gradient(to right, ${palette.low}, ${palette.high})`,
-                            }}
-                        />
-                        <span>{most.toLocaleString()}</span>
-                    </div>
-                )}
-                {outside > 0 && <p className="pill">{outside.toLocaleString()} not in any country</p>}
-                {skippedIds.length > 0 &&
-                    (opensRecords ? (
-                        <button
-                            type="button"
-                            className="pill"
-                            onClick={() => openRecords(skippedIds)}
-                        >
-                            {skippedText}
-                        </button>
-                    ) : (
-                        <p className="pill">{skippedText}</p>
-                    ))}
-            </div>
-        </>
+        <RecordMap
+            {...mapStyle}
+            records={records}
+            settings={settings}
+            fitKey={[table.id, view?.id, latField.id, lngField.id].join()}
+            colorUtils={colorUtils}
+            onOpenRecords={openRecords}
+        />
     );
 }
 
@@ -145,47 +41,33 @@ function App() {
     const base = useBase();
     const settings = useSettings(base);
     const {colorScheme} = useColorScheme();
-    const {latField, lngField, mode, mapStyle, canEdit, save} = settings;
+    const {latField, lngField, canEdit, save} = settings;
     const isReady = Boolean(latField && lngField);
     const [isOpen, setIsOpen] = useState(!isReady);
     useSettingsButton(() => setIsOpen((open) => !open));
 
-    const styleId = mapStyle === 'auto' ? colorScheme : mapStyle;
-    const styleUrl = MAP_STYLES.find(({id}) => id === styleId).url;
-
-    const {color, tint, shade} = makePalette(settings.color, false);
-
     return (
-        <div
-            className={`app ${colorScheme}`}
-            style={{'--accent': color, '--accent-tint': tint, '--accent-shade': shade}}
-        >
-            <main>
-                {isReady ? (
-                    <RecordMap
-                        key={settings.table.id}
-                        settings={settings}
-                        styleUrl={styleUrl}
-                        isDark={styleId === 'dark'}
-                    />
-                ) : (
-                    <p className="empty">Pick the latitude and longitude fields to see your map.</p>
-                )}
-                <div className="toolbar">
-                    <ModePicker
-                        mode={mode}
-                        disabled={!canEdit}
-                        onChange={(id) => save('mode', id)}
-                    />
-                </div>
-            </main>
-            <SettingsPanel
-                base={base}
-                settings={settings}
-                isOpen={isOpen}
-                onToggle={() => setIsOpen(!isOpen)}
-            />
-        </div>
+        <MapFrame
+            settings={settings}
+            colorScheme={colorScheme}
+            emptyText={isReady ? null : 'Pick the latitude and longitude fields to see your map.'}
+            modePicker={{
+                disabled: !canEdit,
+                reservedWidth: SETTINGS_BUTTON_SPACE,
+                onChange: (id) => save('mode', id),
+            }}
+            panel={
+                <SettingsPanel
+                    base={base}
+                    settings={settings}
+                    isOpen={isOpen}
+                    onToggle={() => setIsOpen(!isOpen)}
+                />
+            }
+            renderMap={(mapStyle) => (
+                <BaseMap key={settings.table.id} settings={settings} mapStyle={mapStyle} />
+            )}
+        />
     );
 }
 
