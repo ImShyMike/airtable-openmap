@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {test} from 'node:test';
-import {findCountry, groupByCountry, heatIntensity, loadCountries, parseCoordinate} from '../frontend/geo.mjs';
+import {findCountry, findRepeatedLabels, groupByCountry, heatIntensity, loadCountries, parseCoordinate} from '../frontend/geo.mjs';
 
 const topology = JSON.parse(
     readFileSync(new URL('../node_modules/world-atlas/countries-50m.json', import.meta.url)),
@@ -54,4 +54,15 @@ test('lowers heatmap intensity where points pile up', () => {
     const point = {lat: 44.47, lng: -73.21};
     assert.equal(heatIntensity([point], 0, 28), 1.5);
     assert.equal(heatIntensity(Array(100).fill(point), 0, 28), 0.025);
+});
+
+test('finds labels repeated at the same spot', () => {
+    const spot = {lat: 44.47, lng: -73.21};
+    const repeated = findRepeatedLabels([
+        {id: 'a', ...spot, label: 'HQ'},
+        {id: 'b', ...spot, label: 'HQ'},
+        {id: 'c', ...spot, label: 'Cafe'},
+        {id: 'd', lat: 38.72, lng: -9.14, label: 'HQ'},
+    ]);
+    assert.deepEqual([...repeated], ['b']);
 });

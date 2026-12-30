@@ -1,7 +1,7 @@
 import {useEffect, useRef, useState} from 'react';
 import {LngLatBounds, Map as MapLibreMap, NavigationControl, Popup, setWorkerUrl} from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
-import {heatIntensity} from './geo.mjs';
+import {findRepeatedLabels, heatIntensity} from './geo.mjs';
 import workerCode from './generated/maplibre-worker.md';
 
 setWorkerUrl(URL.createObjectURL(new Blob([workerCode], {type: 'text/javascript'})));
@@ -28,11 +28,17 @@ function toGeoJson(mode, points, countryGroups) {
             })),
         };
     }
+    const repeated = findRepeatedLabels(points);
     return {
         type: 'FeatureCollection',
         features: points.map(({id, lat, lng, label, color}) => ({
             type: 'Feature',
-            properties: {id, label, ...(color ? {color} : null)},
+            properties: {
+                id,
+                label,
+                mapLabel: repeated.has(id) ? '' : label,
+                ...(color ? {color} : null),
+            },
             geometry: {type: 'Point', coordinates: [lng, lat]},
         })),
     };
@@ -57,7 +63,7 @@ function dotLayers(isDark, {filter, minzoom = 0} = {}) {
             id: 'record-labels',
             type: 'symbol',
             layout: {
-                'text-field': ['get', 'label'],
+                'text-field': ['get', 'mapLabel'],
                 'text-font': FONT,
                 'text-size': 12,
                 'text-max-width': 12,

@@ -136,3 +136,15 @@ export function heatIntensity(points, zoom, radius) {
     }
     return Math.min(1.5, 2.5 / busiest);
 }
+
+// Finds points that share both their spot and their label with an earlier point.
+export function findRepeatedLabels(points) {
+    const seen = new Set();
+    const repeated = new Set();
+    for (const {id, lat, lng, label} of points) {
+        const key = `${lat},${lng},${label}`;
+        if (seen.has(key)) repeated.add(id);
+        seen.add(key);
+    }
+    return repeated;
+}
