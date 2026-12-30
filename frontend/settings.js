@@ -1,7 +1,7 @@
-import {useEffect, useRef, useState} from 'react';
+import {useEffect, useId, useRef, useState} from 'react';
 import {useGlobalConfig} from '@airtable/blocks/base/ui';
 import {FieldType} from '@airtable/blocks/base/models';
-import {DEFAULT_COLOR, isHexColor} from './colors.mjs';
+import {DEFAULT_COLOR, isHexColor, parseHexColor} from './colors.mjs';
 import {Picker} from './picker';
 
 export const MODES = [
@@ -59,32 +59,74 @@ export function useSettings(base) {
     };
 }
 
-// Dragging in the color picker fires constantly, so this saves once it settles.
 function ColorPicker({label, value, disabled, onChange}) {
+    const labelId = useId();
     const [draft, setDraft] = useState(value);
+    const [text, setText] = useState(value.toUpperCase());
     const timer = useRef(null);
-    useEffect(() => setDraft(value), [value]);
+    useEffect(() => {
+        setDraft(value);
+        setText(value.toUpperCase());
+    }, [value]);
     useEffect(() => () => clearTimeout(timer.current), []);
 
+    const save = (color) => {
+        clearTimeout(timer.current);
+        setDraft(color);
+        if (color !== value) onChange(color);
+    };
+    const finishTyping = () => {
+        const color = parseHexColor(text) ?? draft;
+        setText(color.toUpperCase());
+        save(color);
+    };
+
     return (
-        <label className="setting">
-            <span className="setting-label">{label}</span>
-            <span className="setting-control color-control">
-                <span className="color-preview" style={{background: draft}} />
-                <span className="option-name">{draft.toUpperCase()}</span>
+        <div className="setting">
+            <span id={labelId} className="setting-label">
+                {label}
+            </span>
+            <div className="setting-control color-control">
+                <span className="color-swatch" style={{background: draft}}>
+                    <input
+                        type="color"
+                        title="Pick a color"
+                        aria-label="Pick a color"
+                        value={draft}
+                        disabled={disabled}
+                        onChange={({target}) => {
+                            // Dragging fires constantly, so this saves once it settles.
+                            const color = target.value;
+                            setDraft(color);
+                            setText(color.toUpperCase());
+                            clearTimeout(timer.current);
+                            timer.current = setTimeout(() => onChange(color), 200);
+                        }}
+                    />
+                </span>
                 <input
-                    type="color"
-                    value={draft}
+                    type="text"
+                    className="color-code"
+                    aria-labelledby={labelId}
+                    autoComplete="off"
+                    spellCheck="false"
+                    value={text}
                     disabled={disabled}
+                    onFocus={({target}) => target.select()}
                     onChange={({target}) => {
-                        const color = target.value;
-                        setDraft(color);
-                        clearTimeout(timer.current);
-                        timer.current = setTimeout(() => onChange(color), 200);
+                        setText(target.value);
+                        // Short codes wait for Enter, since they could be half of a longer one.
+                        const color = parseHexColor(target.value);
+                        if (color && target.value.trim().length >= 6) save(color);
+                    }}
+                    onBlur={finishTyping}
+                    onKeyDown={({key}) => {
+                        if (key === 'Enter') finishTyping();
+                        if (key === 'Escape') setText(draft.toUpperCase());
                     }}
                 />
-            </span>
-        </label>
+            </div>
+        </div>
     );
 }
 

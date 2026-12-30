@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {DEFAULT_COLOR, isHexColor, makePalette} from '../frontend/colors.mjs';
+import {DEFAULT_COLOR, isHexColor, makePalette, parseHexColor} from '../frontend/colors.mjs';
 
 function luminance(hex) {
     const [r, g, b] = [1, 3, 5].map((start) => {
@@ -20,5 +20,13 @@ test('keeps cluster text readable for any color', () => {
         const {tint, shade} = makePalette(color, false);
         const contrast = (luminance(tint) + 0.05) / (luminance(shade) + 0.05);
         assert.ok(contrast >= 4.5, `${color}: ${contrast.toFixed(2)}`);
+    }
+});
+
+test('reads pasted hex codes', () => {
+    for (const text of ['#2d7ff9', '2D7FF9', ' #2D7ff9\n']) assert.equal(parseHexColor(text), '#2d7ff9');
+    assert.equal(parseHexColor('#aBc'), '#aabbcc');
+    for (const text of ['', '#', 'blue', '#12', '#12345', '#1234567', '##123456']) {
+        assert.equal(parseHexColor(text), null);
     }
 });
