@@ -118,9 +118,13 @@ function RecordMap({settings, styleUrl, isDark}) {
                         <span>{most.toLocaleString()}</span>
                     </div>
                 )}
-                {outside > 0 && <p>{outside.toLocaleString()} not in any country</p>}
+                {outside > 0 && <p className="pill">{outside.toLocaleString()} not in any country</p>}
                 {skippedIds.length > 0 && (
-                    <button type="button" onClick={() => openRecords(skippedIds)}>
+                    <button
+                        type="button"
+                        className="pill"
+                        onClick={() => openRecords(skippedIds)}
+                    >
                         {skippedIds.length.toLocaleString()} without a valid location
                     </button>
                 )}

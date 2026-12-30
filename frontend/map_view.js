@@ -248,7 +248,7 @@ export function MapView({
     const fittedKey = useRef(null);
     const loadedStyle = useRef(null);
     const [styleVersion, setStyleVersion] = useState(0);
-    const [showAllSlot, setShowAllSlot] = useState(null);
+    const [zoomButtons, setZoomButtons] = useState(null);
     const [hasFailed, setHasFailed] = useState(false);
 
     useEffect(() => {
@@ -271,10 +271,7 @@ export function MapView({
         }
         mapRef.current = map;
         map.addControl(new NavigationControl({showCompass: false}), 'bottom-right');
-        const slot = document.createElement('div');
-        slot.className = 'maplibregl-ctrl maplibregl-ctrl-group';
-        map.addControl({onAdd: () => slot, onRemove: () => slot.remove()}, 'bottom-right');
-        setShowAllSlot(slot);
+        setZoomButtons(map.getContainer().querySelector('.maplibregl-ctrl-group'));
         const popup = new Popup({closeButton: false, closeOnClick: false, offset: 10});
         popupRef.current = popup;
 
@@ -361,7 +358,7 @@ export function MapView({
                     The map didn’t load. Check your connection, then reload the extension.
                 </p>
             )}
-            {showAllSlot &&
+            {zoomButtons &&
                 points.length > 0 &&
                 createPortal(
                     <button
@@ -373,7 +370,7 @@ export function MapView({
                     >
                         <ShowAllIcon />
                     </button>,
-                    showAllSlot,
+                    zoomButtons,
                 )}
         </div>
     );

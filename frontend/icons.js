@@ -1,4 +1,4 @@
-function Icon({children}) {
+function Icon({children, strokeWidth = 1.5}) {
     return (
         <svg
             className="icon"
@@ -7,7 +7,7 @@ function Icon({children}) {
             height="16"
             fill="none"
             stroke="currentColor"
-            strokeWidth="1.5"
+            strokeWidth={strokeWidth}
             strokeLinecap="round"
             aria-hidden="true"
         >
@@ -28,9 +28,8 @@ export function SettingsIcon() {
 
 export function ShowAllIcon() {
     return (
-        <Icon>
-            <path d="M2 5.5V2h3.5M10.5 2H14v3.5M14 10.5V14h-3.5M5.5 14H2v-3.5" />
-            <circle cx="8" cy="8" r="2" fill="currentColor" stroke="none" />
+        <Icon strokeWidth={2.5}>
+            <path d="M3 6V3h3M10 3h3v3M13 10v3h-3M6 13H3v-3" />
         </Icon>
     );
 }
