@@ -101,7 +101,10 @@ export function MapView({
         });
         map.on('mousemove', ({point, lngLat}) => {
             const features = layers.featuresAt(point);
-            map.getCanvas().style.cursor = features.length ? 'pointer' : '';
+            const isClickable =
+                features[0]?.kind === 'record-clusters' ||
+                (features.length > 0 && latest.current.onOpenRecords);
+            map.getCanvas().style.cursor = isClickable ? 'pointer' : '';
             if (features.length) popup.setLngLat(lngLat).setText(tooltipText(features)).addTo(map);
             else popup.remove();
         });
@@ -115,7 +118,7 @@ export function MapView({
                 const group = current.countryGroups.find(
                     ({country}) => country.index === properties.index,
                 );
-                if (group) current.onOpenRecords(group.ids);
+                if (group) current.onOpenRecords?.(group.ids);
             } else if (kind === 'record-clusters') {
                 popup.remove();
                 const source = layers.getSource();
@@ -124,7 +127,7 @@ export function MapView({
                     const zoom = await source.getClusterExpansionZoom(id);
                     if (zoom > Math.min(CLUSTER_MAX_ZOOM, map.getMaxZoom())) {
                         const leaves = await source.getClusterLeaves(id, Infinity, 0);
-                        current.onOpenRecords(uniqueIds(leaves));
+                        current.onOpenRecords?.(uniqueIds(leaves));
                     } else {
                         map.easeTo({center: geometry.coordinates, zoom});
                     }
@@ -133,7 +136,7 @@ export function MapView({
                     console.warn(error);
                 }
             } else {
-                current.onOpenRecords(uniqueIds(features));
+                current.onOpenRecords?.(uniqueIds(features));
             }
         });
         return () => {

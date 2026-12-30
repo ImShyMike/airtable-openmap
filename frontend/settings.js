@@ -59,6 +59,7 @@ export function useSettings(base) {
         detail: detail.id,
         detailKm: detail.km ?? parseDistance(config.get('customKm')) ?? DEFAULT_CUSTOM_KM,
         limitsZoom: config.get('limitsZoom') !== false,
+        opensRecords: config.get('opensRecords') !== false,
         mode: MODES.find(({id}) => id === config.get('mode'))?.id ?? 'dots',
         mapStyle: MAP_STYLES.find(({id}) => id === config.get('mapStyle'))?.id ?? 'auto',
         canEdit: config.hasPermissionToSet(),
@@ -165,6 +166,7 @@ export function SettingsPanel({base, settings, isOpen, onToggle}) {
         colorField,
         color,
         mapStyle,
+        opensRecords,
         canEdit,
         save,
     } = settings;
@@ -259,6 +261,12 @@ export function SettingsPanel({base, settings, isOpen, onToggle}) {
                             'Find a field',
                         )}
                         {picker('Map style', 'mapStyle', {id: mapStyle}, MAP_STYLES)}
+                        <Switch
+                            label="Open records on click"
+                            isOn={opensRecords}
+                            disabled={!canEdit}
+                            onChange={(value) => save('opensRecords', value)}
+                        />
                     </div>
                 </div>
             </div>

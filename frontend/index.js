@@ -35,7 +35,7 @@ function choiceColor(choice) {
 
 function RecordMap({settings, styleUrl, isDark}) {
     const {table, view, latField, lngField, labelField, colorField, color} = settings;
-    const {detailKm, limitsZoom} = settings;
+    const {detailKm, limitsZoom, opensRecords} = settings;
     // Lets the toolbar respond before a big map redraws.
     const mode = useDeferredValue(settings.mode);
     const palette = useMemo(() => makePalette(color, isDark), [color, isDark]);
@@ -78,6 +78,7 @@ function RecordMap({settings, styleUrl, isDark}) {
         else if (found.length) expandRecordList(found);
     };
 
+    const skippedText = `${skippedIds.length.toLocaleString()} without a valid location`;
     const placed = countryGroups.reduce((total, {ids}) => total + ids.length, 0);
     const outside = mode === 'countries' ? points.length - placed : 0;
     const most = countryGroups.reduce((max, {ids}) => Math.max(max, ids.length), 0);
@@ -94,7 +95,7 @@ function RecordMap({settings, styleUrl, isDark}) {
                 palette={palette}
                 isDark={isDark}
                 fitKey={[table.id, view?.id, latField.id, lngField.id].join()}
-                onOpenRecords={openRecords}
+                onOpenRecords={opensRecords ? openRecords : null}
             />
             <div className="notes">
                 {choices.length > 0 && (
@@ -123,15 +124,18 @@ function RecordMap({settings, styleUrl, isDark}) {
                     </div>
                 )}
                 {outside > 0 && <p className="pill">{outside.toLocaleString()} not in any country</p>}
-                {skippedIds.length > 0 && (
-                    <button
-                        type="button"
-                        className="pill"
-                        onClick={() => openRecords(skippedIds)}
-                    >
-                        {skippedIds.length.toLocaleString()} without a valid location
-                    </button>
-                )}
+                {skippedIds.length > 0 &&
+                    (opensRecords ? (
+                        <button
+                            type="button"
+                            className="pill"
+                            onClick={() => openRecords(skippedIds)}
+                        >
+                            {skippedText}
+                        </button>
+                    ) : (
+                        <p className="pill">{skippedText}</p>
+                    ))}
             </div>
         </>
     );

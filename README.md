@@ -11,7 +11,7 @@ Your table needs a latitude field and a longitude field. Everything else is opti
 - **Heatmap:** shows where records are concentrated
 - **Countries:** colors each country by how many records are in it
 
-Click a dot, a cluster or a country to open its records.
+Click a dot or a country to open its records. You can turn this off in the settings.
 
 ## Hiding exact locations
 
