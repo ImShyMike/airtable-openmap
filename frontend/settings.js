@@ -2,6 +2,7 @@ import {useEffect, useId, useRef, useState} from 'react';
 import {useGlobalConfig} from '@airtable/blocks/base/ui';
 import {FieldType} from '@airtable/blocks/base/models';
 import {DEFAULT_COLOR, isHexColor, parseHexColor} from './colors.mjs';
+import {CloseIcon} from './icons';
 import {Picker} from './picker';
 
 export const MODES = [
@@ -120,9 +121,13 @@ function ColorPicker({label, value, disabled, onChange}) {
                         if (color && target.value.trim().length >= 6) save(color);
                     }}
                     onBlur={finishTyping}
-                    onKeyDown={({key}) => {
+                    onKeyDown={(event) => {
+                        const {key} = event;
                         if (key === 'Enter') finishTyping();
-                        if (key === 'Escape') setText(draft.toUpperCase());
+                        if (key === 'Escape' && text !== draft.toUpperCase()) {
+                            event.stopPropagation();
+                            setText(draft.toUpperCase());
+                        }
                     }}
                 />
             </div>
@@ -130,7 +135,14 @@ function ColorPicker({label, value, disabled, onChange}) {
     );
 }
 
-export function SettingsPanel({base, settings}) {
+export function SettingsPanel({base, settings, isOpen, onClose}) {
+    const closeRef = useRef(null);
+    const wasOpen = useRef(isOpen);
+    useEffect(() => {
+        if (isOpen && !wasOpen.current) closeRef.current.focus();
+        wasOpen.current = isOpen;
+    }, [isOpen]);
+
     const {table, view, latField, lngField, labelField, colorField, color, mapStyle, canEdit, save} =
         settings;
     const selectFields = table.fields.filter(({type}) => type === FieldType.SINGLE_SELECT);
@@ -155,33 +167,54 @@ export function SettingsPanel({base, settings}) {
     );
 
     return (
-        <aside className="settings" aria-label="Settings">
-            {!canEdit && <p>Only people who can edit this base can change these.</p>}
-            {picker('Table', 'tableId', table, asOptions(base.tables), 'Find a table')}
-            {picker('View', 'viewId', view, asOptions(table.views, 'All records'), 'Find a view')}
-            {picker('Latitude', 'latFieldId', latField, asFieldOptions(table.fields), 'Find a field')}
-            {picker('Longitude', 'lngFieldId', lngField, asFieldOptions(table.fields), 'Find a field')}
-            {picker(
-                'Label',
-                'labelFieldId',
-                labelField,
-                asFieldOptions(table.fields, 'None'),
-                'Find a field',
-            )}
-            <ColorPicker
-                label="Color"
-                value={color}
-                disabled={!canEdit}
-                onChange={(value) => save('color', value)}
-            />
-            {picker(
-                'Color by',
-                'colorFieldId',
-                colorField,
-                asFieldOptions(selectFields, 'None'),
-                'Find a field',
-            )}
-            {picker('Map style', 'mapStyle', {id: mapStyle}, MAP_STYLES)}
+        <aside
+            className={isOpen ? 'settings open' : 'settings'}
+            aria-label="Settings"
+            onKeyDown={({key}) => {
+                if (key === 'Escape') onClose();
+            }}
+        >
+            <header>
+                <h2>Settings</h2>
+                <button
+                    ref={closeRef}
+                    type="button"
+                    className="settings-close"
+                    title="Close"
+                    aria-label="Close settings"
+                    onClick={onClose}
+                >
+                    <CloseIcon />
+                </button>
+            </header>
+            <div className="settings-body">
+                {!canEdit && <p>Only people who can edit this base can change these.</p>}
+                {picker('Table', 'tableId', table, asOptions(base.tables), 'Find a table')}
+                {picker('View', 'viewId', view, asOptions(table.views, 'All records'), 'Find a view')}
+                {picker('Latitude', 'latFieldId', latField, asFieldOptions(table.fields), 'Find a field')}
+                {picker('Longitude', 'lngFieldId', lngField, asFieldOptions(table.fields), 'Find a field')}
+                {picker(
+                    'Label',
+                    'labelFieldId',
+                    labelField,
+                    asFieldOptions(table.fields, 'None'),
+                    'Find a field',
+                )}
+                <ColorPicker
+                    label="Color"
+                    value={color}
+                    disabled={!canEdit}
+                    onChange={(value) => save('color', value)}
+                />
+                {picker(
+                    'Color by',
+                    'colorFieldId',
+                    colorField,
+                    asFieldOptions(selectFields, 'None'),
+                    'Find a field',
+                )}
+                {picker('Map style', 'mapStyle', {id: mapStyle}, MAP_STYLES)}
+            </div>
         </aside>
     );
 }

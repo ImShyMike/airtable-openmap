@@ -1,4 +1,4 @@
-import {useDeferredValue, useMemo, useState} from 'react';
+import {useDeferredValue, useMemo, useRef, useState} from 'react';
 import {
     colorUtils,
     expandRecord,
@@ -140,6 +140,7 @@ function App() {
     const {latField, lngField, mode, mapStyle, canEdit, save} = settings;
     const isReady = Boolean(latField && lngField);
     const [isOpen, setIsOpen] = useState(!isReady);
+    const toggleRef = useRef(null);
     useSettingsButton(() => setIsOpen((open) => !open));
 
     const styleId = mapStyle === 'auto' ? colorScheme : mapStyle;
@@ -174,14 +175,23 @@ function App() {
                         className="settings-toggle"
                         title="Settings"
                         aria-label="Settings"
+                        ref={toggleRef}
                         aria-expanded={isOpen}
-                        onClick={() => setIsOpen(!isOpen)}
+                        onClick={() => setIsOpen(true)}
                     >
                         <SettingsIcon />
                     </button>
                 </div>
             </main>
-            {isOpen && <SettingsPanel base={base} settings={settings} />}
+            <SettingsPanel
+                base={base}
+                settings={settings}
+                isOpen={isOpen}
+                onClose={() => {
+                    setIsOpen(false);
+                    toggleRef.current.focus();
+                }}
+            />
         </div>
     );
 }
