@@ -53,11 +53,14 @@ function OptionList({labelId, options, value, searchHint, place, buttonRef, onPi
             const isInside = [popoverRef, buttonRef].some(({current}) => current?.contains(target));
             if (!isInside) onClose();
         };
+        const closeIfWindow = ({target}) => {
+            if (target === window) onClose();
+        };
         const events = [
             [document, 'pointerdown', closeIfOutside],
             [document, 'scroll', closeIfOutside],
             [window, 'resize', onClose],
-            [window, 'blur', onClose],
+            [window, 'blur', closeIfWindow],
         ];
         for (const [target, name, handler] of events) target.addEventListener(name, handler, true);
         return () => {
