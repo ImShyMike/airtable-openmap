@@ -2,8 +2,10 @@ import {useEffect, useId, useLayoutEffect, useRef, useState} from 'react';
 import {useGlobalConfig} from '@airtable/blocks/base/ui';
 import {FieldType} from '@airtable/blocks/base/models';
 import {DEFAULT_COLOR, isHexColor, parseHexColor} from './colors.mjs';
+import {DistanceField, Switch} from './controls';
 import {CloseIcon, SettingsIcon} from './icons';
 import {Picker} from './picker';
+import {DEFAULT_CUSTOM_KM, DETAIL_LEVELS, parseDistance} from './precision.mjs';
 
 export const MODES = [
     {id: 'dots', name: 'Dots'},
@@ -41,6 +43,7 @@ export function useSettings(base) {
         base.tables.find((candidate) => guessLat(candidate) && guessLng(candidate)) ??
         base.tables[0];
     const colorField = fieldIn(table, 'colorFieldId');
+    const detail = DETAIL_LEVELS.find(({id}) => id === config.get('detail')) ?? DETAIL_LEVELS[0];
 
     return {
         table,
@@ -53,6 +56,9 @@ export function useSettings(base) {
                 : (fieldIn(table, 'labelFieldId') ?? table.primaryField),
         colorField: colorField?.type === FieldType.SINGLE_SELECT ? colorField : null,
         color: isHexColor(config.get('color')) ? config.get('color') : DEFAULT_COLOR,
+        detail: detail.id,
+        detailKm: detail.km ?? parseDistance(config.get('customKm')) ?? DEFAULT_CUSTOM_KM,
+        limitsZoom: config.get('limitsZoom') !== false,
         mode: MODES.find(({id}) => id === config.get('mode'))?.id ?? 'dots',
         mapStyle: MAP_STYLES.find(({id}) => id === config.get('mapStyle'))?.id ?? 'auto',
         canEdit: config.hasPermissionToSet(),
@@ -87,7 +93,7 @@ function ColorPicker({label, value, disabled, onChange}) {
             <span id={labelId} className="setting-label">
                 {label}
             </span>
-            <div className="setting-control color-control">
+            <div className="setting-control text-control color-control">
                 <span className="color-swatch" style={{background: draft}}>
                     <input
                         type="color"
@@ -107,7 +113,7 @@ function ColorPicker({label, value, disabled, onChange}) {
                 </span>
                 <input
                     type="text"
-                    className="color-code"
+                    className="text-input"
                     aria-labelledby={labelId}
                     autoComplete="off"
                     spellCheck="false"
@@ -147,8 +153,21 @@ export function SettingsPanel({base, settings, isOpen, onToggle}) {
         return () => observer.disconnect();
     }, []);
 
-    const {table, view, latField, lngField, labelField, colorField, color, mapStyle, canEdit, save} =
-        settings;
+    const {
+        table,
+        view,
+        latField,
+        lngField,
+        labelField,
+        detail,
+        detailKm,
+        limitsZoom,
+        colorField,
+        color,
+        mapStyle,
+        canEdit,
+        save,
+    } = settings;
     const selectFields = table.fields.filter(({type}) => type === FieldType.SINGLE_SELECT);
     const asOptions = (models, emptyName) => [
         ...(emptyName ? [{id: NONE, name: emptyName}] : []),
@@ -202,6 +221,23 @@ export function SettingsPanel({base, settings, isOpen, onToggle}) {
                         {picker('View', 'viewId', view, asOptions(table.views, 'All records'), 'Find a view')}
                         {picker('Latitude', 'latFieldId', latField, asFieldOptions(table.fields), 'Find a field')}
                         {picker('Longitude', 'lngFieldId', lngField, asFieldOptions(table.fields), 'Find a field')}
+                        {picker('Location detail', 'detail', {id: detail}, DETAIL_LEVELS)}
+                        {detail === 'custom' && (
+                            <DistanceField
+                                label="Distance"
+                                value={detailKm}
+                                disabled={!canEdit}
+                                onChange={(value) => save('customKm', value)}
+                            />
+                        )}
+                        {detail !== 'exact' && (
+                            <Switch
+                                label="Limit zoom"
+                                isOn={limitsZoom}
+                                disabled={!canEdit}
+                                onChange={(value) => save('limitsZoom', value)}
+                            />
+                        )}
                         {picker(
                             'Label',
                             'labelFieldId',

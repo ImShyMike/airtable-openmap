@@ -13,6 +13,14 @@ Your table needs a latitude field and a longitude field. Everything else is opti
 
 Click a dot, a cluster or a country to open its records.
 
+## Hiding exact locations
+
+**Location detail** moves each dot to the middle of a grid square, so people in the same square
+share one spot. **Limit zoom** stops the map from zooming in further than that.
+
+This only changes what the map shows. Anyone who can open the base can still see the coordinates in
+the table.
+
 ## Development
 
 ```sh

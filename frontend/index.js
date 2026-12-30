@@ -13,6 +13,7 @@ import topology from 'world-atlas/countries-50m.json';
 import {groupByCountry, loadCountries, parseCoordinate} from './geo.mjs';
 import {makePalette, NO_CHOICE_COLOR} from './colors.mjs';
 import {MapView} from './map_view';
+import {blurLocation, maxZoomFor} from './precision.mjs';
 import {ModePicker} from './mode_picker';
 import {MAP_STYLES, SettingsPanel, useSettings} from './settings';
 import './style.css';
@@ -34,6 +35,7 @@ function choiceColor(choice) {
 
 function RecordMap({settings, styleUrl, isDark}) {
     const {table, view, latField, lngField, labelField, colorField, color} = settings;
+    const {detailKm, limitsZoom} = settings;
     // Lets the toolbar respond before a big map redraws.
     const mode = useDeferredValue(settings.mode);
     const palette = useMemo(() => makePalette(color, isDark), [color, isDark]);
@@ -61,6 +63,11 @@ function RecordMap({settings, styleUrl, isDark}) {
         return {points, skippedIds};
     }, [records, latField, lngField, labelField, colorField]);
 
+    const shownPoints = useMemo(
+        () => points.map((point) => blurLocation(point, detailKm)),
+        [points, detailKm],
+    );
+
     const countryGroups = useMemo(() => {
         if (mode !== 'countries') return NO_GROUPS;
         countries ??= loadCountries(topology);
@@ -83,7 +90,8 @@ function RecordMap({settings, styleUrl, isDark}) {
         <>
             <MapView
                 mode={mode}
-                points={points}
+                points={shownPoints}
+                maxZoom={limitsZoom ? maxZoomFor(detailKm) : null}
                 countryGroups={countryGroups}
                 styleUrl={styleUrl}
                 palette={palette}

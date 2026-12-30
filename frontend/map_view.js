@@ -43,6 +43,7 @@ function tooltipText(features) {
 export function MapView({
     mode,
     points,
+    maxZoom,
     countryGroups,
     styleUrl,
     palette,
@@ -121,7 +122,7 @@ export function MapView({
                 const id = properties.cluster_id;
                 try {
                     const zoom = await source.getClusterExpansionZoom(id);
-                    if (zoom > CLUSTER_MAX_ZOOM) {
+                    if (zoom > Math.min(CLUSTER_MAX_ZOOM, map.getMaxZoom())) {
                         const leaves = await source.getClusterLeaves(id, Infinity, 0);
                         current.onOpenRecords(uniqueIds(leaves));
                     } else {
@@ -156,6 +157,10 @@ export function MapView({
         popupRef.current.remove();
         layersRef.current.draw({mode, points, countryGroups, palette, isDark});
     }, [styleVersion, mode, points, countryGroups, palette, isDark]);
+
+    useEffect(() => {
+        mapRef.current?.setMaxZoom(maxZoom);
+    }, [maxZoom]);
 
     useEffect(() => {
         const map = mapRef.current;
