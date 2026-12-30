@@ -2,6 +2,7 @@ import {useEffect, useRef, useState} from 'react';
 import {useGlobalConfig} from '@airtable/blocks/base/ui';
 import {FieldType} from '@airtable/blocks/base/models';
 import {DEFAULT_COLOR, isHexColor} from './colors.mjs';
+import {Picker} from './picker';
 
 export const MODES = [
     {id: 'dots', name: 'Dots'},
@@ -58,26 +59,6 @@ export function useSettings(base) {
     };
 }
 
-function Select({label, value, options, placeholder, disabled, onChange}) {
-    return (
-        <label className="setting">
-            <span>{label}</span>
-            <select value={value} disabled={disabled} onChange={(event) => onChange(event.target.value)}>
-                {placeholder && (
-                    <option value="" disabled={placeholder.disabled}>
-                        {placeholder.name}
-                    </option>
-                )}
-                {options.map(({id, name}) => (
-                    <option key={id} value={id}>
-                        {name}
-                    </option>
-                ))}
-            </select>
-        </label>
-    );
-}
-
 // Dragging in the color picker fires constantly, so this saves once it settles.
 function ColorPicker({label, value, disabled, onChange}) {
     const [draft, setDraft] = useState(value);
@@ -87,18 +68,22 @@ function ColorPicker({label, value, disabled, onChange}) {
 
     return (
         <label className="setting">
-            <span>{label}</span>
-            <input
-                type="color"
-                value={draft}
-                disabled={disabled}
-                onChange={({target}) => {
-                    const color = target.value;
-                    setDraft(color);
-                    clearTimeout(timer.current);
-                    timer.current = setTimeout(() => onChange(color), 200);
-                }}
-            />
+            <span className="setting-label">{label}</span>
+            <span className="setting-control color-control">
+                <span className="color-preview" style={{background: draft}} />
+                <span className="option-name">{draft.toUpperCase()}</span>
+                <input
+                    type="color"
+                    value={draft}
+                    disabled={disabled}
+                    onChange={({target}) => {
+                        const color = target.value;
+                        setDraft(color);
+                        clearTimeout(timer.current);
+                        timer.current = setTimeout(() => onChange(color), 200);
+                    }}
+                />
+            </span>
         </label>
     );
 }
@@ -106,14 +91,22 @@ function ColorPicker({label, value, disabled, onChange}) {
 export function SettingsPanel({base, settings}) {
     const {table, view, latField, lngField, labelField, colorField, color, mapStyle, canEdit, save} =
         settings;
-    const pickField = {name: 'Pick a field', disabled: true};
     const selectFields = table.fields.filter(({type}) => type === FieldType.SINGLE_SELECT);
-    const select = (label, key, current, options, placeholder) => (
-        <Select
+    const asOptions = (models, emptyName) => [
+        ...(emptyName ? [{id: NONE, name: emptyName}] : []),
+        ...models.map(({id, name}) => ({id, name})),
+    ];
+    const asFieldOptions = (fields, emptyName) => [
+        ...asOptions([], emptyName),
+        ...fields.map(({id, name, type}) => ({id, name, type})),
+    ];
+    const picker = (label, key, current, options, searchHint) => (
+        <Picker
             label={label}
-            value={current?.id ?? ''}
+            value={current?.id ?? NONE}
             options={options}
-            placeholder={placeholder}
+            placeholder="Pick a field"
+            searchHint={searchHint}
             disabled={!canEdit}
             onChange={(value) => save(key, value)}
         />
@@ -122,19 +115,31 @@ export function SettingsPanel({base, settings}) {
     return (
         <aside className="settings" aria-label="Settings">
             {!canEdit && <p>Only people who can edit this base can change these.</p>}
-            {select('Table', 'tableId', table, base.tables)}
-            {select('View', 'viewId', view, table.views, {name: 'All records'})}
-            {select('Latitude', 'latFieldId', latField, table.fields, pickField)}
-            {select('Longitude', 'lngFieldId', lngField, table.fields, pickField)}
-            {select('Label', 'labelFieldId', labelField, table.fields, {name: 'None'})}
+            {picker('Table', 'tableId', table, asOptions(base.tables), 'Find a table')}
+            {picker('View', 'viewId', view, asOptions(table.views, 'All records'), 'Find a view')}
+            {picker('Latitude', 'latFieldId', latField, asFieldOptions(table.fields), 'Find a field')}
+            {picker('Longitude', 'lngFieldId', lngField, asFieldOptions(table.fields), 'Find a field')}
+            {picker(
+                'Label',
+                'labelFieldId',
+                labelField,
+                asFieldOptions(table.fields, 'None'),
+                'Find a field',
+            )}
             <ColorPicker
                 label="Color"
                 value={color}
                 disabled={!canEdit}
                 onChange={(value) => save('color', value)}
             />
-            {select('Color by', 'colorFieldId', colorField, selectFields, {name: 'None'})}
-            {select('Map style', 'mapStyle', {id: mapStyle}, MAP_STYLES)}
+            {picker(
+                'Color by',
+                'colorFieldId',
+                colorField,
+                asFieldOptions(selectFields, 'None'),
+                'Find a field',
+            )}
+            {picker('Map style', 'mapStyle', {id: mapStyle}, MAP_STYLES)}
         </aside>
     );
 }
