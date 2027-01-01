@@ -1,4 +1,4 @@
-import {findRepeatedLabels, heatIntensities} from './geo.mjs';
+import {findRepeatedLabels, HEAT_WEIGHT_POWER, heatIntensities} from './geo.mjs';
 
 export const CLUSTER_MAX_ZOOM = 17;
 const FONT = ['Noto Sans Regular'];
@@ -117,7 +117,11 @@ function layersFor({mode, palette, isDark, points, countryGroups}) {
                 type: 'heatmap',
                 source: 'merged',
                 paint: {
-                    'heatmap-weight': ['sqrt', ['coalesce', ['get', 'point_count'], 1]],
+                    'heatmap-weight': [
+                        '^',
+                        ['coalesce', ['get', 'point_count'], 1],
+                        HEAT_WEIGHT_POWER,
+                    ],
                     'heatmap-radius': HEAT_RADIUS,
                     'heatmap-intensity': [
                         'interpolate',
@@ -125,15 +129,17 @@ function layersFor({mode, palette, isDark, points, countryGroups}) {
                         ['zoom'],
                         ...getHeatStops(points),
                     ],
-                    'heatmap-opacity': ['interpolate', ['linear'], ['zoom'], 11, 0.85, 14, 0.35],
+                    'heatmap-opacity': ['interpolate', ['linear'], ['zoom'], 11, 0.9, 14, 0.4],
                     'heatmap-color': [
                         'interpolate',
                         ['linear'],
                         ['heatmap-density'],
                         0,
                         clear,
-                        0.15,
+                        0.1,
                         low,
+                        0.45,
+                        color,
                         1,
                         high,
                     ],

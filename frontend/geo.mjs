@@ -196,9 +196,13 @@ function mergeSpots(spots, radius) {
 }
 
 const HEAT_PEAKS_CHECKED = 20;
+// How much hotter than full color the busiest spot gets, which lifts everything below it.
+const HEAT_BOOST = 1.6;
+// Below 1, so quiet places still show next to very busy ones.
+export const HEAT_WEIGHT_POWER = 1 / 3;
 
 // Picks a heatmap intensity per zoom level that makes the busiest spot reach full color, however
-// many points there are. Spots count by the square root of their points, so quiet places still show.
+// many points there are.
 export function heatIntensities(points, zooms, radius, mergeRadius) {
     let spots = points.map(({lat, lng}) => {
         const sin = Math.sin((Math.max(-85, Math.min(85, lat)) * Math.PI) / 180);
@@ -218,11 +222,13 @@ export function heatIntensities(points, zooms, radius, mergeRadius) {
             let heat = 0;
             for (const spot of spots) {
                 const distance = (Math.hypot(spot.x - x, spot.y - y) * worldSize) / radius;
-                if (distance < 1) heat += Math.sqrt(spot.count) * Math.exp(-4.5 * distance ** 2);
+                if (distance < 1) {
+                    heat += spot.count ** HEAT_WEIGHT_POWER * Math.exp(-4.5 * distance ** 2);
+                }
             }
             peak = Math.max(peak, heat);
         }
-        intensities.set(zoom, Math.min(1.5, 2.5 / peak));
+        intensities.set(zoom, Math.min(1.5, (2.5 * HEAT_BOOST) / peak));
     }
     return zooms.map((zoom) => intensities.get(zoom));
 }
