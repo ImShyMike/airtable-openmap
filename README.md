@@ -13,6 +13,8 @@ A table with a latitude field and a longitude field
 - **Heatmap:** shows where records are concentrated
 - **Countries:** colors each country by how many records are in it
 
+**Automatic** (the default) shows dots, or clusters if there are more than 10,000 records
+
 Click a dot or a country to open its records (you can turn this off in settings)
 
 In an interface, you also need to turn on record details for the table in Airtable's properties panel

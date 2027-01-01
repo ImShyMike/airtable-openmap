@@ -1,8 +1,9 @@
-import {useCallback, useDeferredValue, useMemo} from 'react';
+import {useCallback, useDeferredValue, useLayoutEffect, useMemo} from 'react';
 import topology from 'world-atlas/countries-50m.json';
 import {makePalette, NO_CHOICE_COLOR} from './colors.mjs';
 import {groupByCountry, loadCountries, parseCoordinate} from './geo.mjs';
 import {MapView} from './map_view';
+import {resolveMode} from './options';
 import {blurLocations, maxZoomFor} from './precision.mjs';
 
 const NO_GROUPS = [];
@@ -35,12 +36,14 @@ export function RecordMap({
     fitKey,
     colorUtils,
     notice,
+    onRecordCount,
     onOpenRecords,
 }) {
     const {latField, lngField, labelField, colorField, color} = settings;
     const {detailKm, limitsZoom, opensRecords} = settings;
     // Lets the toolbar respond before a big map redraws.
-    const mode = useDeferredValue(settings.mode);
+    const mode = useDeferredValue(resolveMode(settings.mode, records.length));
+    useLayoutEffect(() => onRecordCount(records.length), [records.length, onRecordCount]);
     const palette = useMemo(() => makePalette(color, isDark), [color, isDark]);
     const choiceColor = useCallback(
         (choice) =>

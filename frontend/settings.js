@@ -4,7 +4,7 @@ import {FieldType} from '@airtable/blocks/base/models';
 import {DEFAULT_COLOR, isHexColor, parseHexColor} from './colors.mjs';
 import {DistanceField, Switch} from './controls';
 import {CloseIcon, SettingsIcon} from './icons';
-import {guessLat, guessLng, MAP_STYLES, MODES} from './options';
+import {guessLat, guessLng, MAP_STYLES, MODE_SETTINGS} from './options';
 import {Picker} from './picker';
 import {DEFAULT_CUSTOM_KM, DETAIL_LEVELS, parseDistance} from './precision.mjs';
 
@@ -39,7 +39,7 @@ export function useSettings(base) {
         detailKm: detail.km ?? parseDistance(config.get('customKm')) ?? DEFAULT_CUSTOM_KM,
         limitsZoom: config.get('limitsZoom') !== false,
         opensRecords: config.get('opensRecords') !== false,
-        mode: MODES.find(({id}) => id === config.get('mode'))?.id ?? 'dots',
+        mode: MODE_SETTINGS.find(({id}) => id === config.get('mode'))?.id ?? 'auto',
         locksMode: config.get('locksMode') === true,
         mapStyle: MAP_STYLES.find(({id}) => id === config.get('mapStyle'))?.id ?? 'auto',
         canEdit: config.hasPermissionToSet(),
@@ -242,7 +242,7 @@ export function SettingsPanel({base, settings, isOpen, onToggle}) {
                             asFieldOptions(selectFields, 'None'),
                             'Find a field',
                         )}
-                        {picker('Map type', 'mode', {id: mode}, MODES)}
+                        {picker('Map type', 'mode', {id: mode}, MODE_SETTINGS)}
                         <Switch
                             label="Lock map type"
                             isOn={locksMode}

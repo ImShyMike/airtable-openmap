@@ -5,6 +5,15 @@ export const MODES = [
     {id: 'countries', name: 'Countries'},
 ];
 
+export const MODE_SETTINGS = [{id: 'auto', name: 'Automatic'}, ...MODES];
+
+const MAX_AUTO_DOTS = 10000;
+
+export function resolveMode(mode, recordCount) {
+    if (mode !== 'auto') return mode;
+    return recordCount > MAX_AUTO_DOTS ? 'clusters' : 'dots';
+}
+
 export const MAP_STYLES = [
     {id: 'auto', name: 'Match Airtable'},
     {id: 'light', name: 'Light', url: 'https://tiles.openfreemap.org/styles/positron'},

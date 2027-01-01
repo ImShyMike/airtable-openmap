@@ -21,13 +21,13 @@ function openRecords(records) {
     else expandRecordList(records);
 }
 
-function BaseMap({settings, mapStyle}) {
+function BaseMap({settings, mapProps}) {
     const {table, view, latField, lngField, labelField, colorField} = settings;
     const fields = uniqueFields([latField, lngField, labelField, colorField]);
     const records = useRecords(view ?? table, {fields});
     return (
         <RecordMap
-            {...mapStyle}
+            {...mapProps}
             records={records}
             settings={settings}
             fitKey={[table.id, view?.id, latField.id, lngField.id].join()}
@@ -68,8 +68,8 @@ function App() {
                     onToggle={() => setIsOpen(!isOpen)}
                 />
             }
-            renderMap={(mapStyle) => (
-                <BaseMap key={settings.table.id} settings={settings} mapStyle={mapStyle} />
+            renderMap={(mapProps) => (
+                <BaseMap key={settings.table.id} settings={settings} mapProps={mapProps} />
             )}
         />
     );

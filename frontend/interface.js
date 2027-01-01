@@ -11,7 +11,7 @@ import {
 } from '@airtable/blocks/interface/ui';
 import {DEFAULT_COLOR, parseHexColor} from './colors.mjs';
 import {MapFrame} from './map_frame';
-import {guessLat, guessLng, MAP_STYLES, MODES, uniqueFields} from './options';
+import {guessLat, guessLng, MAP_STYLES, MODE_SETTINGS, uniqueFields} from './options';
 import {DEFAULT_CUSTOM_KM, DETAIL_LEVELS, parseDistance} from './precision.mjs';
 import {RecordList} from './record_list';
 import {RecordMap} from './record_map';
@@ -53,7 +53,7 @@ function defineSettings(base, define) {
         label: 'Color',
         defaultValue: DEFAULT_COLOR,
     });
-    const mode = choice('mode', 'Map type', MODES);
+    const mode = choice('mode', 'Map type', MODE_SETTINGS);
     const locksMode = toggle('locksMode', 'Lock map type', false);
     const mapStyle = choice('mapStyle', 'Map style', MAP_STYLES);
 
@@ -90,7 +90,7 @@ function defineSettings(base, define) {
     };
 }
 
-function InterfaceMap({settings, mapStyle, isEditing}) {
+function InterfaceMap({settings, mapProps, isEditing}) {
     const {table, latField, lngField, nameField, labelField, colorField} = settings;
     const canOpenRecords = table.hasPermissionToExpandRecords();
     const opensRecords = settings.opensRecords && canOpenRecords;
@@ -107,7 +107,7 @@ function InterfaceMap({settings, mapStyle, isEditing}) {
     return (
         <>
             <RecordMap
-                {...mapStyle}
+                {...mapProps}
                 records={records}
                 settings={{...settings, opensRecords}}
                 fitKey={[table.id, latField.id, lngField.id].join()}
@@ -160,11 +160,11 @@ function App() {
             colorScheme={colorScheme}
             emptyText={emptyTextFor(settings, isPageElementInEditMode)}
             modePicker={value.locksMode ? null : {onChange: setPickedMode}}
-            renderMap={(mapStyle) => (
+            renderMap={(mapProps) => (
                 <InterfaceMap
                     key={settings.table.id}
                     settings={settings}
-                    mapStyle={mapStyle}
+                    mapProps={mapProps}
                     isEditing={isPageElementInEditMode}
                 />
             )}
