@@ -6,7 +6,17 @@ import {MapView} from './map_view';
 import {blurLocations, maxZoomFor} from './precision.mjs';
 
 const NO_GROUPS = [];
+const groupsByPoints = new WeakMap();
 let countries = null;
+
+// Remembered per set of points, so going back to the countries map is instant.
+function getCountryGroups(points) {
+    if (!groupsByPoints.has(points)) {
+        countries ??= loadCountries(topology);
+        groupsByPoints.set(points, groupByCountry(countries, points));
+    }
+    return groupsByPoints.get(points);
+}
 
 function readCoordinate(record, field, limit) {
     const value = record.getCellValue(field);
@@ -61,11 +71,7 @@ export function RecordMap({
 
     const shownPoints = useMemo(() => blurLocations(points, detailKm), [points, detailKm]);
 
-    const countryGroups = useMemo(() => {
-        if (mode !== 'countries') return NO_GROUPS;
-        countries ??= loadCountries(topology);
-        return groupByCountry(countries, points);
-    }, [mode, points]);
+    const countryGroups = mode === 'countries' ? getCountryGroups(points) : NO_GROUPS;
 
     const openRecords = (ids) => {
         const wanted = new Set(ids);

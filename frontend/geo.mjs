@@ -1,6 +1,7 @@
 import {feature} from 'topojson-client';
 
 const SNAP_DEGREES = 0.25;
+const BAND_DEGREES = 0.25;
 
 export function parseCoordinate(value, limit) {
     let number = value;
@@ -53,15 +54,36 @@ export function loadCountries(topology) {
     });
 }
 
-function isInside(rings, lng, lat) {
-    let inside = false;
+// Groups a polygon's edges by latitude, so a lookup only checks the few at the right height.
+function bandEdges(rings, south, north) {
+    const count = Math.max(1, Math.ceil((north - south) / BAND_DEGREES));
+    const bands = Array.from({length: count}, () => []);
+    const bandAt = (lat) =>
+        Math.max(0, Math.min(count - 1, Math.floor((lat - south) / BAND_DEGREES)));
     for (const ring of rings) {
         for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
             const [x1, y1] = ring[i];
             const [x2, y2] = ring[j];
-            if (y1 > lat !== y2 > lat && lng < ((x2 - x1) * (lat - y1)) / (y2 - y1) + x1) {
-                inside = !inside;
+            const last = bandAt(Math.max(y1, y2));
+            for (let band = bandAt(Math.min(y1, y2)); band <= last; band++) {
+                bands[band].push(x1, y1, x2, y2);
             }
+        }
+    }
+    return {bands, bandAt};
+}
+
+function isInside(polygon, lng, lat) {
+    polygon.edges ??= bandEdges(polygon.rings, polygon.south, polygon.north);
+    const edges = polygon.edges.bands[polygon.edges.bandAt(lat)];
+    let inside = false;
+    for (let i = 0; i < edges.length; i += 4) {
+        const x1 = edges[i];
+        const y1 = edges[i + 1];
+        const x2 = edges[i + 2];
+        const y2 = edges[i + 3];
+        if (y1 > lat !== y2 > lat && lng < ((x2 - x1) * (lat - y1)) / (y2 - y1) + x1) {
+            inside = !inside;
         }
     }
     return inside;
@@ -84,35 +106,53 @@ function distanceToRings(rings, lng, lat) {
     return best;
 }
 
-// Coastlines are simplified, so a point just off the coast goes to the nearest country.
+function* polygonsNear(countries, lng, lat, margin) {
+    const lngMargin = margin / Math.max(0.05, Math.cos((lat * Math.PI) / 180));
+    for (const country of countries) {
+        for (const polygon of country.polygons) {
+            const {west, south, east, north} = polygon;
+            if (lat < south - margin || lat > north + margin) continue;
+            for (const x of [lng, lng + 360, lng - 360]) {
+                if (x >= west - lngMargin && x <= east + lngMargin) yield {country, polygon, x};
+            }
+        }
+    }
+}
+
 export function findCountry(countries, lng, lat) {
-    const margin = SNAP_DEGREES / Math.max(0.05, Math.cos((lat * Math.PI) / 180));
+    for (const {country, polygon, x} of polygonsNear(countries, lng, lat, 0)) {
+        if (isInside(polygon, x, lat)) return country;
+    }
+    // Coastlines are simplified, so a point just off the coast goes to the nearest country.
     let nearest = null;
     let nearestDistance = SNAP_DEGREES;
-    for (const country of countries) {
-        for (const {rings, west, south, east, north} of country.polygons) {
-            if (lat < south - SNAP_DEGREES || lat > north + SNAP_DEGREES) continue;
-            for (const x of [lng, lng + 360, lng - 360]) {
-                if (x < west - margin || x > east + margin) continue;
-                if (isInside(rings, x, lat)) return country;
-                const distance = distanceToRings(rings, x, lat);
-                if (distance < nearestDistance) {
-                    nearest = country;
-                    nearestDistance = distance;
-                }
-            }
+    for (const {country, polygon, x} of polygonsNear(countries, lng, lat, SNAP_DEGREES)) {
+        const distance = distanceToRings(polygon.rings, x, lat);
+        if (distance < nearestDistance) {
+            nearest = country;
+            nearestDistance = distance;
         }
     }
     return nearest;
 }
 
+const MAX_REMEMBERED_PLACES = 500000;
+const placesByCountries = new WeakMap();
+
 export function groupByCountry(countries, points) {
-    const cache = new Map();
+    let places = placesByCountries.get(countries);
+    if (!places || places.size > MAX_REMEMBERED_PLACES) {
+        places = new Map();
+        placesByCountries.set(countries, places);
+    }
     const groups = new Map();
     for (const point of points) {
         const key = `${point.lng},${point.lat}`;
-        if (!cache.has(key)) cache.set(key, findCountry(countries, point.lng, point.lat));
-        const country = cache.get(key);
+        let country = places.get(key);
+        if (country === undefined) {
+            country = findCountry(countries, point.lng, point.lat);
+            places.set(key, country);
+        }
         if (!country) continue;
         if (!groups.has(country.index)) groups.set(country.index, {country, ids: []});
         groups.get(country.index).ids.push(point.id);
@@ -120,21 +160,71 @@ export function groupByCountry(countries, points) {
     return [...groups.values()];
 }
 
-// Picks a heatmap intensity that makes the busiest spot reach full color, however many points there are.
-export function heatIntensity(points, zoom, radius) {
-    const worldSize = 512 * 2 ** zoom;
+// Joins spots within a radius of each other, the same way MapLibre's clustering does.
+function mergeSpots(spots, radius) {
+    const keyOf = (column, row) => column * 2 ** 26 + row;
     const cells = new Map();
-    let busiest = 1;
-    for (const {lat, lng} of points) {
-        const sin = Math.sin((Math.max(-85, Math.min(85, lat)) * Math.PI) / 180);
-        const x = (lng / 360 + 0.5) * worldSize;
-        const y = (0.5 - Math.log((1 + sin) / (1 - sin)) / (4 * Math.PI)) * worldSize;
-        const key = `${Math.floor(x / radius)},${Math.floor(y / radius)}`;
-        const count = (cells.get(key) ?? 0) + 1;
-        cells.set(key, count);
-        busiest = Math.max(busiest, count);
+    for (const spot of spots) {
+        const key = keyOf(Math.floor(spot.x / radius), Math.floor(spot.y / radius));
+        if (cells.has(key)) cells.get(key).push(spot);
+        else cells.set(key, [spot]);
     }
-    return Math.min(1.5, 2.5 / busiest);
+    const taken = new Set();
+    const merged = [];
+    for (const spot of spots) {
+        if (taken.has(spot)) continue;
+        const column = Math.floor(spot.x / radius);
+        const row = Math.floor(spot.y / radius);
+        let x = 0;
+        let y = 0;
+        let count = 0;
+        for (let c = column - 1; c <= column + 1; c++) {
+            for (let r = row - 1; r <= row + 1; r++) {
+                for (const other of cells.get(keyOf(c, r)) ?? []) {
+                    if (taken.has(other)) continue;
+                    if (Math.hypot(other.x - spot.x, other.y - spot.y) > radius) continue;
+                    taken.add(other);
+                    x += other.x * other.count;
+                    y += other.y * other.count;
+                    count += other.count;
+                }
+            }
+        }
+        merged.push({x: x / count, y: y / count, count});
+    }
+    return merged;
+}
+
+const HEAT_PEAKS_CHECKED = 20;
+
+// Picks a heatmap intensity per zoom level that makes the busiest spot reach full color, however
+// many points there are. Spots count by the square root of their points, so quiet places still show.
+export function heatIntensities(points, zooms, radius, mergeRadius) {
+    let spots = points.map(({lat, lng}) => {
+        const sin = Math.sin((Math.max(-85, Math.min(85, lat)) * Math.PI) / 180);
+        return {
+            x: lng / 360 + 0.5,
+            y: 0.5 - Math.log((1 + sin) / (1 - sin)) / (4 * Math.PI),
+            count: 1,
+        };
+    });
+    const intensities = new Map();
+    for (const zoom of zooms.slice().sort((a, b) => b - a)) {
+        const worldSize = 512 * 2 ** zoom;
+        spots = mergeSpots(spots, mergeRadius / worldSize);
+        const busiest = spots.slice().sort((a, b) => b.count - a.count).slice(0, HEAT_PEAKS_CHECKED);
+        let peak = 1;
+        for (const {x, y} of busiest) {
+            let heat = 0;
+            for (const spot of spots) {
+                const distance = (Math.hypot(spot.x - x, spot.y - y) * worldSize) / radius;
+                if (distance < 1) heat += Math.sqrt(spot.count) * Math.exp(-4.5 * distance ** 2);
+            }
+            peak = Math.max(peak, heat);
+        }
+        intensities.set(zoom, Math.min(1.5, 2.5 / peak));
+    }
+    return zooms.map((zoom) => intensities.get(zoom));
 }
 
 // Finds points that share both their spot and their label with an earlier point.

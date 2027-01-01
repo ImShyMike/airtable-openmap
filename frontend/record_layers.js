@@ -1,8 +1,10 @@
-import {findRepeatedLabels, heatIntensity} from './geo.mjs';
+import {findRepeatedLabels, heatIntensities} from './geo.mjs';
 
 export const CLUSTER_MAX_ZOOM = 17;
 const FONT = ['Noto Sans Regular'];
 const HEAT_RADIUS = 28;
+const HEAT_MERGE_RADIUS = 8;
+const HEAT_ZOOMS = [0, 2, 4, 6, 8, 10, 12, 14, 16];
 const FADE_MS = 300;
 const LOAD_TIMEOUT_MS = 2000;
 const CLICKABLE_LAYERS = ['record-dots', 'record-clusters', 'record-countries'];
@@ -113,16 +115,15 @@ function layersFor({mode, palette, isDark, points, countryGroups}) {
             {
                 id: 'record-heat',
                 type: 'heatmap',
+                source: 'merged',
                 paint: {
+                    'heatmap-weight': ['sqrt', ['coalesce', ['get', 'point_count'], 1]],
                     'heatmap-radius': HEAT_RADIUS,
                     'heatmap-intensity': [
                         'interpolate',
                         ['linear'],
                         ['zoom'],
-                        ...[0, 2, 4, 6, 8, 10, 12, 14].flatMap((zoom) => [
-                            zoom,
-                            heatIntensity(points, zoom, HEAT_RADIUS),
-                        ]),
+                        ...getHeatStops(points),
                     ],
                     'heatmap-opacity': ['interpolate', ['linear'], ['zoom'], 11, 0.85, 14, 0.35],
                     'heatmap-color': [
@@ -163,55 +164,103 @@ function countryColor(low, high, maxCount) {
     return ['interpolate', ['linear'], ['sqrt', ['get', 'count']], 1, low, Math.sqrt(maxCount), high];
 }
 
-// Draws the records, and crossfades when the map mode changes.
+const heatStopsByPoints = new WeakMap();
+
+function getHeatStops(points) {
+    if (!heatStopsByPoints.has(points)) {
+        const intensities = heatIntensities(points, HEAT_ZOOMS, HEAT_RADIUS, HEAT_MERGE_RADIUS);
+        heatStopsByPoints.set(
+            points,
+            HEAT_ZOOMS.flatMap((zoom, index) => [zoom, intensities[index]]),
+        );
+    }
+    return heatStopsByPoints.get(points);
+}
+
+// MapLibre skips points that are too faint, so the heatmap draws merged ones with a higher weight.
+function sourcesFor(mode) {
+    const merge = (clusterRadius) => ({
+        cluster: true,
+        clusterRadius,
+        clusterMaxZoom: CLUSTER_MAX_ZOOM,
+    });
+    if (mode === 'clusters') return {records: merge(45)};
+    if (mode === 'heatmap') return {records: {}, merged: merge(HEAT_MERGE_RADIUS)};
+    return {records: {}};
+}
+
+function dataFor({mode, points, countryGroups}) {
+    return mode === 'countries' ? countryGroups : points;
+}
+
+// Draws the records, and crossfades when the map mode changes. Modes that were already drawn stay
+// on the map, hidden, so switching back to them is quick.
 export class RecordLayers {
     constructor(map) {
         this.map = map;
-        this.current = null;
-        this.fading = new Set();
         this.nextId = 0;
         this.cancelReveal = () => {};
+        this.reset();
     }
 
     // Loading a new map style removes every layer.
     reset() {
         this.cancelReveal();
-        for (const drawing of this.fading) clearTimeout(drawing.timer);
-        this.fading.clear();
+        for (const {timer} of this.drawings?.values() ?? []) clearTimeout(timer);
+        this.drawings = new Map();
         this.current = null;
     }
 
     draw(options) {
         if (this.current?.mode === options.mode) this.update(options);
-        else this.replace(options);
+        else this.switchTo(options);
     }
 
     update(options) {
-        const {source, suffix} = this.current;
-        const {mode, points, countryGroups} = options;
-        this.map.getSource(source).setData(toGeoJson(mode, points, countryGroups));
+        const {current, map} = this;
+        const data = dataFor(options);
+        if (current.data !== data) {
+            const geoJson = toGeoJson(options.mode, options.points, options.countryGroups);
+            for (const source of current.sources) map.getSource(source).setData(geoJson);
+            current.data = data;
+        }
         for (const {id, type, paint} of layersFor(options)) {
             for (const [property, value] of Object.entries(paint)) {
                 if (OPACITY_PROPERTIES[type].includes(property)) continue;
-                this.map.setPaintProperty(id + suffix, property, value);
+                map.setPaintProperty(id + current.suffix, property, value);
             }
         }
     }
 
-    replace(options) {
-        const {map} = this;
-        const {mode, points, countryGroups} = options;
+    switchTo(options) {
         const previous = this.current;
         this.cancelReveal();
 
+        const existing = this.drawings.get(options.mode);
+        if (existing?.data === dataFor(options)) {
+            clearTimeout(existing.timer);
+            existing.timer = null;
+            this.current = existing;
+            this.setVisible(existing, true);
+            this.update(options);
+        } else {
+            if (existing) this.remove(existing);
+            this.current = this.create(options);
+            this.drawings.set(options.mode, this.current);
+        }
+
+        if (previous && !previous.isShown) this.setVisible(previous, false);
+        this.revealWhenLoaded(this.current);
+    }
+
+    create(options) {
+        const {map} = this;
+        const {mode, points, countryGroups} = options;
         const suffix = `-${this.nextId++}`;
-        const source = `records${suffix}`;
-        map.addSource(source, {
-            type: 'geojson',
-            data: toGeoJson(mode, points, countryGroups),
-            ...(mode === 'clusters'
-                ? {cluster: true, clusterRadius: 45, clusterMaxZoom: CLUSTER_MAX_ZOOM}
-                : null),
+        const data = toGeoJson(mode, points, countryGroups);
+        const sources = Object.entries(sourcesFor(mode)).map(([name, settings]) => {
+            map.addSource(name + suffix, {type: 'geojson', data, ...settings});
+            return name + suffix;
         });
 
         const duration = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : FADE_MS;
@@ -231,17 +280,21 @@ export class RecordLayers {
             const id = layer.id + suffix;
             const goesUnderPlaceNames = layer.type === 'heatmap' || layer.type === 'fill';
             map.addLayer(
-                {...layer, id, source, paint},
+                {...layer, id, source: (layer.source ?? 'records') + suffix, paint},
                 goesUnderPlaceNames ? firstPlaceName : undefined,
             );
             return {id, opacities};
         });
-
-        const drawing = {mode, source, suffix, layers, duration, isShown: false};
-        this.current = drawing;
-        if (previous && !previous.isShown) this.remove(previous);
-        else if (previous) this.fading.add(previous);
-        this.revealWhenLoaded(drawing);
+        return {
+            mode,
+            sources,
+            suffix,
+            layers,
+            duration,
+            data: dataFor(options),
+            isShown: false,
+            timer: null,
+        };
     }
 
     revealWhenLoaded(drawing) {
@@ -252,38 +305,49 @@ export class RecordLayers {
             for (const {id, opacities} of drawing.layers) {
                 for (const [property, value] of opacities) map.setPaintProperty(id, property, value);
             }
-            for (const old of this.fading) this.fadeOut(old);
+            for (const other of this.drawings.values()) {
+                if (other !== drawing && other.isShown) this.fadeOut(other);
+            }
         };
-        const onSourceData = ({sourceId}) => {
-            if (sourceId === drawing.source && map.isSourceLoaded(sourceId)) reveal();
+        const revealIfLoaded = () => {
+            if (drawing.sources.every((source) => map.isSourceLoaded(source))) reveal();
         };
         const timer = setTimeout(reveal, LOAD_TIMEOUT_MS);
-        map.on('sourcedata', onSourceData);
+        // A render asks for the tiles, so only the state after one counts.
+        map.on('render', revealIfLoaded);
+        map.triggerRepaint();
         this.cancelReveal = () => {
             clearTimeout(timer);
-            map.off('sourcedata', onSourceData);
+            map.off('render', revealIfLoaded);
             this.cancelReveal = () => {};
         };
     }
 
     fadeOut(drawing) {
-        if (drawing.timer) return;
+        drawing.isShown = false;
         for (const {id, opacities} of drawing.layers) {
             for (const [property] of opacities) this.map.setPaintProperty(id, property, 0);
         }
         drawing.timer = setTimeout(() => {
-            this.fading.delete(drawing);
-            this.remove(drawing);
+            drawing.timer = null;
+            this.setVisible(drawing, false);
         }, drawing.duration + 50);
     }
 
-    remove({layers, source}) {
+    setVisible({layers}, isVisible) {
+        for (const {id} of layers) {
+            this.map.setLayoutProperty(id, 'visibility', isVisible ? 'visible' : 'none');
+        }
+    }
+
+    remove({layers, sources, timer}) {
+        clearTimeout(timer);
         for (const {id} of layers) this.map.removeLayer(id);
-        this.map.removeSource(source);
+        for (const source of sources) this.map.removeSource(source);
     }
 
     getSource() {
-        return this.map.getSource(this.current.source);
+        return this.map.getSource(`records${this.current.suffix}`);
     }
 
     featuresAt({x, y}) {
